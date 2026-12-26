@@ -29,8 +29,8 @@ class MoneyTest {
  }
  @Test fun anOverspentMonthLeadsWithTheMonth(){
   val h=dayHeadline(dayMoney(listOf(e(136_000,"2026-12-10"),e(182,"2026-12-26")),4_500_000,today),"December")
-  assertEquals(DayHeadline("₹91,182","over in December","₹182 spent today, 6 days to go",true),h)
-  assertEquals("left for today",dayHeadline(dayMoney(emptyList(),3_000_000,today),"December").label)
+  assertEquals(DayHeadline("₹182","spent today","₹91,182 over in December, 6 days to go",true),h)
+  assertEquals(DayHeadline("₹0","spent today","₹5,000 more today keeps you on budget, 6 days to go",false),dayHeadline(dayMoney(emptyList(),3_000_000,today),"December"))
  }
  @Test fun monthComparesTheSameNumberOfDays(){
   val rows=listOf(e(100,"2026-11-05"),e(700,"2026-11-26"),e(300,"2026-12-05"),e(50,"2026-12-26"),e(80,"2026-12-06",status="review"),e(10,"2026-12-05",cat="ride",title="shop "))
@@ -38,21 +38,5 @@ class MoneyTest {
   assertEquals(36_000,m.spent);assertEquals(10_000L,m.previousSpent);assertEquals(31_000,m.comparedSpent);assertEquals(1,m.waiting)
   assertEquals(listOf("eat","ride"),m.categories.map{it.key});assertEquals(1,m.payees.size);assertEquals(31_000L,m.perDay[LocalDate.of(2026,12,5)])
   assertNull(monthMoney(rows,categories,YearMonth.of(2026,11),today).previousSpent)
- }
- @Test fun unsupportedQuestionsAreRefusedNotGuessed(){
-  for(q in listOf("how much last week?","spent this year?","how much in november?","average on food?","payments over 500?"))assertTrue(q,unanswerable(q))
-  for(q in listOf("how much on coffee this month?","biggest payment last month?","how much is left?","what did I spend yesterday?"))assertFalse(q,unanswerable(q))
- }
- @Test fun answersAddUpOnlyWhatMatches(){
-  val rows=listOf(e(250,"2026-12-26",cat="eat",title="Blue Tokai"),e(300,"2026-12-02",cat="eat",title="Filter coffee"),e(900,"2026-11-20",cat="eat",title="Third Wave"),e(280,"2026-12-03",cat="eat",title="Mess"),e(400,"2026-12-26",cat="eat",status="review"),e(5000,"2026-12-01",dir="in",cat="salary"))
-  fun ask(t:String,q:String)=ledgerAnswer(t,JSONObject(q),rows,categories,3_000_000,today)
-  assertEquals("₹550",ask("how much on coffee this month?","""{"metric":"sum","period":"month","categories":["coffee"],"direction":"out"}""").value)
-  assertEquals("spent on coffee this month, 2 payments",ask("","""{"metric":"sum","period":"month","categories":["coffee"]}""").label)
-  assertEquals("food still means all of it","₹830",ask("how much on food?","""{"metric":"sum","period":"month","categories":["eat"]}""").value)
-  // The words win over a model that has no "last month" option.
-  assertEquals("₹900",ask("coffee last month?","""{"metric":"sum","period":"month","categories":["coffee"]}""").value)
-  assertEquals("₹250",ask("at blue tokai?","""{"metric":"sum","period":"month","merchant":"blue tokai"}""").value)
-  assertEquals("₹300",ask("biggest?","""{"metric":"biggest","period":"month"}""").value)
-  assertEquals("₹5,000",ask("income?","""{"metric":"sum","period":"month","direction":"in"}""").value)
  }
 }

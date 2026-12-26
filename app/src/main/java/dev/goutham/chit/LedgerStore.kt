@@ -6,9 +6,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import org.json.*
 
+internal const val CATEGORY_ORDER="category_order"
+internal const val CATEGORY_ICON="category_icon:"
+internal const val CATEGORY_BUDGET="category_budget:"
+
 /** Exact rows before and after one ledger change. Only [LedgerStore.undo] can use it. */
 class LedgerUndo internal constructor(before:List<Entry>,after:List<Entry>) {
  internal val changes:List<Pair<Entry?,Entry?>>
+ /** An unread message this change settled, to be put back with it. */
+ internal var message:Sms?=null
  init{val old=before.associateBy{it.id};val new=after.associateBy{it.id};changes=(old.keys+new.keys).map{old[it] to new[it]}.filter{it.first!=it.second}}
 }
 class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,6) {
@@ -57,7 +63,11 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,6) {
   db.execSQL("CREATE TABLE categories (id TEXT PRIMARY KEY,name TEXT NOT NULL,name_key TEXT NOT NULL UNIQUE,custom INTEGER NOT NULL CHECK(custom IN (0,1)))")
   for((id,name) in categories)db.insertOrThrow("categories",null,ContentValues().apply{put("id",id);put("name",name);put("name_key",name.lowercase(java.util.Locale.ROOT));put("custom",0)})
  }
- fun categoryMap():Map<String,String> = readableDatabase.rawQuery("SELECT id,name FROM categories ORDER BY custom,rowid",null).use{c->linkedMapOf<String,String>().apply{while(c.moveToNext())put(c.getString(0),c.getString(1))}}
+ fun categoryMap():Map<String,String> = readableDatabase.rawQuery("SELECT id,name FROM categories ORDER BY custom,rowid",null).use{c->linkedMapOf<String,String>().apply{while(c.moveToNext())put(c.getString(0),c.getString(1))}}.let{all->
+  // The owner's order first. Anything newer than that order follows in its usual place.
+  val order=readSetting(CATEGORY_ORDER).split(",").filter{it in all};(order+all.keys).distinct().associateWith(all::getValue)}
+ /** Values kept per category under [prefix], for categories that still exist. */
+ fun perCategory(prefix:String):Map<String,String> =readableDatabase.rawQuery("SELECT substr(key,?),value FROM settings WHERE substr(key,1,?)=? AND value<>'' AND substr(key,?) IN (SELECT id FROM categories)",arrayOf("${prefix.length+1}","${prefix.length}",prefix,"${prefix.length+1}")).use{c->buildMap{while(c.moveToNext())put(c.getString(0),c.getString(1))}}
  fun addCategory(rawName:String):String {
   val name=cleanCategoryName(rawName);val id="custom:"+java.util.UUID.randomUUID().toString()
   try{writableDatabase.insertOrThrow("categories",null,ContentValues().apply{put("id",id);put("name",name);put("name_key",name.lowercase(java.util.Locale.ROOT));put("custom",1)})}
@@ -90,7 +100,7 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,6) {
  }
  /** Restores exact rows, or writes nothing if any of them changed since. */
  fun undo(u:LedgerUndo):Boolean {
-  if(u.changes.isEmpty())return true
+  if(u.changes.isEmpty()&&u.message==null)return true
   val db=writableDatabase;db.beginTransaction()
   try{
    val current=entries(db).associateBy{it.id};val ids=u.changes.map{(it.first?:it.second)!!.id}.toSet()
@@ -100,6 +110,7 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,6) {
    // Clear every affected row first so a restored source_id never meets the row that replaced it.
    u.changes.forEach{(_,after)->if(after!=null)check(db.delete("entries","id=?",arrayOf(after.id.toString()))==1)}
    restored.forEach{db.insertOrThrow("entries",null,values(it).apply{put("id",it.id)})}
+   u.message?.let{db.execSQL("UPDATE messages SET state='error',body=?,reason='Put back' WHERE id=?",arrayOf(it.body,it.id))}
    db.setTransactionSuccessful()
   }finally{db.endTransaction()}
   changed();return true
@@ -139,7 +150,21 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,6) {
    }
   }
  }
- fun saveAll(entries:List<Entry>,allowLikelyDuplicates:Boolean=false):LedgerUndo=write{db,existing->
+ /** Messages the model tried and could not turn into an entry, newest first. */
+ fun unread():List<Sms> =messages("error")
+ private fun settle(db:SQLiteDatabase,id:String,state:String,reason:String)=db.execSQL("UPDATE messages SET state=?,reason=?,body='' WHERE id=?",arrayOf(state,reason,id))
+ /** The owner says an unread message is not a payment. */
+ fun dismissMessage(id:String):LedgerUndo {
+  val s=unread().firstOrNull{it.id==id}?:throw IllegalStateException("That message is no longer waiting")
+  return write{db,_->settle(db,id,"ignored","Dismissed by you")}.also{it.message=s}
+ }
+ fun saveAll(entries:List<Entry>,allowLikelyDuplicates:Boolean=false):LedgerUndo {
+  val typedIn=entries.singleOrNull{it.id==0L&&it.sourceId?.startsWith("sms:")==true}?.let{e->unread().firstOrNull{it.id==e.sourceId}}
+  // An entry made from an unread message settles it, and teaches its wording like any other confirmed one.
+  return saveRows(if(typedIn==null)entries else entries.map{it.copy(note=CONFIRMED)},allowLikelyDuplicates,typedIn?.id).also{it.message=typedIn}
+ }
+ private fun saveRows(entries:List<Entry>,allowLikelyDuplicates:Boolean,settles:String?):LedgerUndo=write{db,existing->
+  settles?.let{settle(db,it,"done","Added by you")}
   val rows=withSplitSiblings(entries,existing);val conflicts=batchConflicts(rows,existing)
   // Both parts of one payment can match the same entry; ask about it once.
   refuseConflicts(conflicts.filterIndexed{i,(e,_)->e.splitId==null||conflicts.take(i).none{it.first.splitId==e.splitId}},allowLikelyDuplicates)
@@ -181,7 +206,7 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,6) {
    // The whole payment is redundant, so a split candidate leaves the budget with both parts.
    val redundant=if(candidate.splitId==null)listOf(candidate) else splitParts(rows,candidate.splitId)
    // Deliberately bypass normal save guards: excluding a duplicate cannot add spending.
-   redundant.forEach{writeEntry(db,it.copy(status="excluded",note="Duplicate of an existing entry (ID $existingId). "+it.note))}
+   redundant.forEach{writeEntry(db,it.asDuplicateOf(existingId))}
   }
  }
  /** One part cannot go alone: the rest would no longer add up to the payment. */
@@ -191,8 +216,9 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,6) {
  }
  fun enqueue(s:Sms):Boolean=writableDatabase.insertWithOnConflict("messages",null,ContentValues().apply{put("id",s.id);put("body",if(isOtp(s.body))"" else s.body);put("sender",s.sender);put("stamp",s.timestamp);if(isOtp(s.body)){put("state","ignored");put("reason","One-time passcode: body not retained")}},SQLiteDatabase.CONFLICT_IGNORE)!=-1L
  fun next():Sms?=readableDatabase.rawQuery("SELECT id,body,sender,stamp FROM messages WHERE state='pending' ORDER BY stamp DESC LIMIT 1",null).use{if(it.moveToFirst())Sms(it.getString(0),it.getString(1),it.getString(2),it.getLong(3)) else null}
- fun pending():List<Sms> =readableDatabase.rawQuery("SELECT id,body,sender,stamp FROM messages WHERE state='pending' ORDER BY stamp DESC",null).use{c->buildList{while(c.moveToNext())add(Sms(c.getString(0),c.getString(1),c.getString(2),c.getLong(3)))}}
- /** Corrects waiting entries the model gave up on, where the bank's wording is known. They stay in Check: no total changes. */
+ fun pending():List<Sms> =messages("pending")
+ private fun messages(state:String):List<Sms> =readableDatabase.rawQuery("SELECT id,body,sender,stamp FROM messages WHERE state=? ORDER BY stamp DESC",arrayOf(state)).use{c->buildList{while(c.moveToNext())add(Sms(c.getString(0),c.getString(1),c.getString(2),c.getLong(3)))}}
+ /** Corrects waiting entries the model gave up on, where the bank's wording is known. They stay in Check, or leave it as a card bill: no total changes. */
  fun rereadUncertain():Int {
   val fixed=entries().filter{it.status=="review"&&it.splitId==null&&it.note.startsWith("Nano could not determine")&&it.occurredAt!=null}.mapNotNull{old->
    val facts=readBankMessage(old.source,old.sender)?.takeIf{it.amount==old.amount}?:return@mapNotNull null
@@ -208,8 +234,12 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,6) {
   try{
    val duplicate=e?.let{findEntryDuplicate(it,entries(db))}
    if(e!=null&&duplicate?.blocking!=true){
-    val resolved=if(duplicate!=null)e.copy(status="review",note="Possible duplicate of an existing entry. Compare with your ledger before confirming. "+e.note)else e
-    db.insertWithOnConflict("entries",null,values(resolved),SQLiteDatabase.CONFLICT_IGNORE)
+    val twin=duplicate?.existing;val certain=twin!=null&&isCertainDuplicate(e,twin)
+    // The bank's message is the better record, so it replaces a shop's message that is still waiting.
+    val replaces=certain&&twin.status=="review"&&twin.splitId==null&&bankSender(e.sender)!=null
+    val resolved=when{twin==null||replaces->e;certain->e.asDuplicateOf(twin.id);else->e.copy(status="review",note="Possible duplicate of an existing entry. Compare with your ledger before confirming. "+e.note)}
+    val id=db.insertWithOnConflict("entries",null,values(resolved),SQLiteDatabase.CONFLICT_IGNORE)
+    if(replaces&&id>0)writeEntry(db,twin.asDuplicateOf(id))
    }
    db.execSQL("UPDATE messages SET state=?,reason=?,body='' WHERE id=?",arrayOf(if(e==null)"ignored"else"done",if(duplicate?.blocking==true)"Already recorded: matching source or transaction reference"else reason,s.id))
    db.setTransactionSuccessful()
@@ -224,7 +254,7 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,6) {
   val labels=categoryMap()
   fun quote(s:String)="\""+s.replace("\"","\"\"")+"\""
   fun money(paise:Long)=paise.toBigDecimal().movePointLeft(2).toPlainString()
-  return "date,title,category,type,amount,status,source,time,payment_method,transaction_reference,details,split_of\n"+entries().map(Entry::withPayee).joinToString("\n"){e->listOf(e.date,e.title,labels[e.category]?:e.category,e.direction,money(e.amount),e.status,when{e.sourceId?.startsWith("sms:")==true->"SMS";e.sourceId?.startsWith("import:")==true->"import";e.sourceId?.startsWith("legacy:")==true->"legacy";else->"typed"},e.transactionTime.orEmpty(),e.paymentMethod,e.transactionRef,e.details,e.splitTotal?.let(::money).orEmpty()).joinToString(",",transform=::quote)}
+  return "date,title,category,type,amount,status,source,time,payment_method,transaction_reference,details,split_of\n"+entries().map(Entry::withPayee).joinToString("\n"){e->listOf(e.date,e.title,labels[e.category]?:e.category,e.direction,money(e.amount),e.status,when{e.sourceId?.startsWith("sms:")==true->"SMS";e.sourceId?.startsWith("import:")==true->"import";e.sourceId?.startsWith("legacy:")==true->"legacy";else->"typed"},(e.transactionTime?:messageClock(e)).orEmpty(),e.paymentMethod,e.transactionRef,e.details,e.splitTotal?.let(::money).orEmpty()).joinToString(",",transform=::quote)}
  }
  fun migrate(raw:String){
   val root=JSONObject(raw);val ledger=root.optString("ledger").takeIf{it!="null" && it.isNotBlank()}?.let{JSONObject(it)}

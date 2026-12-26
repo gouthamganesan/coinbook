@@ -14,9 +14,14 @@ fun sortEntriesByChronology(entries: List<Entry>, zone: ZoneId = ZoneId.systemDe
         .thenByDescending { chronologyTime(it, zone) }
         .thenByDescending { it.id })
 
-/** Receipt times are useful evidence, but are never presented as transaction times. */
+/** When the message came, as HH:mm, if that was the day of the payment. Stored times stay separate, so repeats are still compared on stated times only. */
+internal fun messageClock(entry: Entry, zone: ZoneId = ZoneId.systemDefault()): String? =
+    smsReceipt(entry, zone)?.takeIf { it.toLocalDate() == transactionDay(entry) }?.toLocalTime()?.let { "%02d:%02d".format(java.util.Locale.ROOT, it.hour, it.minute) }
+
+/** The stated time, or the message's own. "Received" is only said when the message came on another day. */
 fun entryTimeLabel(entry: Entry, zone: ZoneId = ZoneId.systemDefault()): String {
     transactionClock(entry)?.let { return clockLabel(it) }
+    messageClock(entry, zone)?.let { return clockLabel(java.time.LocalTime.parse(it)) }
     val receipt = smsReceipt(entry, zone) ?: return "Time not recorded"
     val day = transactionDay(entry)
     val receivedDay = receipt.toLocalDate()

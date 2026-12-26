@@ -7,7 +7,10 @@ import kotlinx.coroutines.flow.*
 import org.json.JSONObject
 import java.time.LocalDate
 
-data class UiState(val entries:List<Entry> = emptyList(),val budget:Long=3_000_000,val theme:String="system",val totalMessages:Int=0,val pending:Int=0,val ignored:Int=0,val errors:Int=0,val done:Int=0,val paused:Boolean=false,val sms:Boolean=true,val errorSummary:String="",val smsPermission:Boolean=false,val categoryLabels:Map<String,String> = categories,val loaded:Boolean=false)
+data class UiState(val entries:List<Entry> = emptyList(),val budget:Long=3_000_000,val theme:String="system",val totalMessages:Int=0,val pending:Int=0,val ignored:Int=0,val errors:Int=0,val done:Int=0,val paused:Boolean=false,val sms:Boolean=true,val errorSummary:String="",val smsPermission:Boolean=false,val categoryLabels:Map<String,String> = categories,val loaded:Boolean=false,val unread:List<Sms> = emptyList(),val accent:String="black",val categoryIcons:Map<String,String> = emptyMap(),val categoryBudgets:Map<String,Long> = emptyMap()){
+ /** Everything Check asks about: uncertain payments and messages that could not be read. */
+ val toCheck:Int get()=entries.count{it.status=="review"}+unread.size
+}
 /** One line at the bottom of the screen, with Undo when the change can be reversed. */
 internal data class Notice(val text:String,val undo:LedgerUndo?=null)
 
@@ -41,12 +44,12 @@ class ChitViewModel(app:Application,private val savedState:SavedStateHandle):And
  internal fun say(text:String,undo:LedgerUndo?=null){notice.value=Notice(text,undo)}
  private suspend fun refresh(){
   val app=getApplication<Application>();fun granted(p:String)=app.checkSelfPermission(p)==android.content.pm.PackageManager.PERMISSION_GRANTED
-  ui.value=withContext(Dispatchers.IO){UiState(store.entries().map(Entry::withPayee),store.readSetting("budget","3000000").toLongOrNull()?:3000000,store.readSetting("theme","system"),store.count("all"),store.count("pending"),store.count("ignored"),store.count("error"),store.count("done"),store.readSetting("paused")=="yes",store.readSetting("sms","yes")=="yes",store.errorSummary(),granted(android.Manifest.permission.READ_SMS)&&granted(android.Manifest.permission.RECEIVE_SMS),store.categoryMap(),true)}
+  ui.value=withContext(Dispatchers.IO){UiState(store.entries().map(Entry::withPayee),store.readSetting("budget","3000000").toLongOrNull()?:3000000,store.readSetting("theme","system"),store.count("all"),store.count("pending"),store.count("ignored"),store.count("error"),store.count("done"),store.readSetting("paused")=="yes",store.readSetting("sms","yes")=="yes",store.errorSummary(),granted(android.Manifest.permission.READ_SMS)&&granted(android.Manifest.permission.RECEIVE_SMS),store.categoryMap(),true,store.unread(),store.readSetting("accent","black"),store.perCategory(CATEGORY_ICON),store.perCategory(CATEGORY_BUDGET).mapNotNull{(k,v)->v.toLongOrNull()?.takeIf{it>0}?.let{k to it}}.toMap())}
   val request=reviewRequest.value
   if(request!=null&&ui.value.entries.none{it.sourceId==request}){
    val state=withContext(Dispatchers.IO){store.readableDatabase.rawQuery("SELECT state FROM messages WHERE id=?",arrayOf(request)).use{if(it.moveToFirst())it.getString(0)else null}}
-   if(reviewRequest.value==request&&state in listOf("ignored","error")){
-    reviewRequest.value=null;say(if(state=="ignored")"That message wasn’t a completed payment." else "Couldn’t read that message. Try again in Settings, Bank messages.")
+   if(reviewRequest.value==request&&state=="ignored"){
+    reviewRequest.value=null;say("That message wasn’t a completed payment.")
    }
   }
  }
@@ -71,6 +74,7 @@ class ChitViewModel(app:Application,private val savedState:SavedStateHandle):And
  internal fun split(e:Entry,first:SplitPart,second:SplitPart,allowRepeat:Boolean=false,onRepeat:(EntryDuplicateException)->Unit={say(it.duplicate.message)},onDone:()->Unit={})=
   change("Couldn’t split that. Please try again.",{say("Split into ${inr(first.amount)} and ${inr(second.amount)}",it);onDone()},onRepeat){store.split(e.id,first,second,allowRepeat)}
  internal fun join(e:Entry,onDone:()->Unit={}){val id=e.splitId?:return;change("Couldn’t join those. Please try again.",{say("Back to one ${inr(e.paid)} payment",it);onDone()}){store.join(id)}}
+ internal fun dismissMessage(id:String)=change("Couldn’t dismiss that. Please try again.",{say("Message dismissed",it)}){store.dismissMessage(id)}
  /** Leaves [candidate] out of the budget because [existing] already records the same payment. */
  internal fun samePayment(candidate:Entry,existing:Entry,onDone:()->Unit={})=change("These entries changed. Check them again.",{say("Counted once",it);onDone()}){store.dismissDuplicate(candidate.id,existing.id)}
  internal fun undo(u:LedgerUndo){viewModelScope.launch{
@@ -85,7 +89,10 @@ class ChitViewModel(app:Application,private val savedState:SavedStateHandle):And
   viewModelScope.launch{try{val id=withContext(Dispatchers.IO){write()};refresh();onSuccess(id)}catch(e:CancellationException){throw e}catch(e:IllegalArgumentException){categoryError.value=e.message?:"Choose a different name"}catch(_:Exception){categoryError.value="Couldn’t save the category. Try again."}finally{saving.value=false}}
  }
  fun addCategory(name:String,onSuccess:(String)->Unit)=category({store.addCategory(name)},onSuccess)
- fun renameCategory(id:String,name:String,onSuccess:()->Unit={})=category({store.renameCategory(id,name);id}){onSuccess()}
+ /** A blank [id] adds a category. [name] is null for the ones that came with the app. */
+ internal fun saveCategory(id:String,name:String?,icon:String,onSuccess:()->Unit)=category({
+  val saved=if(id.isEmpty())store.addCategory(name.orEmpty())else{if(name!=null)store.renameCategory(id,name);id}
+  store.setting(CATEGORY_ICON+saved,icon);saved}){onSuccess()}
  fun setting(k:String,v:String){viewModelScope.launch(Dispatchers.IO){store.setting(k,v)}}
 
  // Bank messages -----------------------------------------------------------------------------------
@@ -103,17 +110,29 @@ class ChitViewModel(app:Application,private val savedState:SavedStateHandle):And
  fun cancelDraft(){draftRevision++;drafts.dismiss();previews.value=emptyList();answer.value=null;savedState["draft"]="";draft.value="";draftMessage.value="";drafts.update("")}
  /** Nano first. If it is missing, busy or slow, plain rules read simple sentences so typing always works. */
  private suspend fun readTyped(text:String):JSONObject{
+  if(isQuestion(text))return JSONObject().put("kind","answered").apply{answerTo(text)?.let{put("answer",it)}}
   val nano=try{withTimeout(12_000){engine.typed(text)}}
    catch(e:CancellationException){currentCoroutineContext().ensureActive();null}
    catch(_:Exception){null}
   if(nano!=null&&(nano.optString("kind")=="ask"||nano.optJSONArray("entries")?.length()?:0>0))return nano
   return plainReading(text,ui.value.categoryLabels,ui.value.entries.map{it.title}.distinct())?:nano?:JSONObject().put("kind","hint")
  }
+ /** Rules answer what they fully understand at once. Nano reads the rest, and puts open questions into words. */
+ private suspend fun answerTo(text:String):LedgerAnswer?{
+  val state=ui.value;val labels=state.categoryLabels;val payees=state.entries.filter{it.status=="posted"}.groupingBy{it.title.trim()}.eachCount().entries.sortedByDescending{it.value}.map{it.key}
+  suspend fun <T> nano(limit:Long,read:suspend ()->T):T?=try{withTimeout(limit){read()}}catch(e:CancellationException){currentCoroutineContext().ensureActive();null}catch(_:Exception){null}
+  suspend fun words():LedgerAnswer?{val digest=ledgerDigest(text,state.entries,labels,state.budget,limits=state.categoryBudgets);return nano(25_000){engine.explain(text,digest)}?.let{groundedSentence(it,digest,text)}?.let{LedgerAnswer("",it,emptyList())}}
+  if(isOpenQuestion(text))words()?.let{return it}
+  readAsk(text,labels,payees)?.let{return answerAsk(it,state.entries,labels,state.budget,limits=state.categoryBudgets)}
+  val q=nano(15_000){engine.ask(text,payees.take(80))}?:return null
+  return if(q.optString("kind")=="ask")answerAsk(modelAsk(text,q,labels),state.entries,labels,state.budget,limits=state.categoryBudgets)else words()
+ }
  private fun applyTypedResult(text:String,result:JSONObject){
   val labels=ui.value.categoryLabels
   when(result.optString("kind")){
    "entries"->{val list=groundedEntries(text,result,labels);previews.value=list;if(list.isEmpty())draftMessage.value="Add an amount, like “250 coffee”."}
-   "ask"->if(unanswerable(text))draftMessage.value=CANNOT_ANSWER else answer.value=ledgerAnswer(text,result,ui.value.entries,labels,ui.value.budget)
+   "answered"->(result.opt("answer") as? LedgerAnswer).let{answer.value=it;if(it==null)draftMessage.value=CANNOT_ANSWER}
+   "ask"->answer.value=answerAsk(modelAsk(text,result,labels),ui.value.entries,labels,ui.value.budget,limits=ui.value.categoryBudgets)
    else->draftMessage.value=if(text.trim().endsWith("?"))CANNOT_ANSWER else "Add an amount, like “250 coffee”."
   }
  }

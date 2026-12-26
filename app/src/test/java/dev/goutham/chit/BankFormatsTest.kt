@@ -21,7 +21,8 @@ class BankFormatsTest {
   assertEquals(BankFacts(1239990,"out","SAMPLE RETAI",day,"21:05",method="Card"),read("Spent Rs.12399.9 On HDFC Bank Card 0000 At ..SAMPLE RETAI_ On 2026-12-25:21:05:44.$card"))
   assertEquals(BankFacts(1000050,"in","someone-1@okbank",day,method="UPI",ref="400000000003"),read("Credit Alert!\nRs.10000.50 credited to HDFC Bank A/c XX0000 on 25-12-26 from VPA someone-1@okbank (UPI 400000000003)"))
   assertEquals(BankFacts(45000,"in","Sample Travel",day,method="Card",category="refund"),read("Alert! Rs. 450 refunded by Sample Travel on 25/DEC/2026 & adjusted against HDFC Bank Credit Card 0000"))
-  assertEquals(BankFacts(2000000,"out","Card bill payment",day,hold=true),read("HDFC Bank Cardmember, Payment of Rs 20000 was credited to your card ending 0000 on 25/DEC/2026."))
+  assertEquals(BankFacts(2000000,"out","Card bill payment",day,category="bill",hold=true,leaveOut=CARD_BILL),read("HDFC Bank Cardmember, Payment of Rs 20000 was credited to your card ending 0000 on 25/DEC/2026."))
+  assertEquals(BankFacts(2000000,"out","Card bill payment",day,category="bill",hold=true,leaveOut=CARD_BILL),read("DEAR HDFCBANK CARDMEMBER, PAYMENT OF Rs. 20000.00 RECEIVED TOWARDS YOUR CREDIT CARD ENDING WITH 0000 ON 25-12-2026.YOUR AVAILABLE LIMIT IS RS. 90000.00"))
   assertEquals(BankFacts(12345678,"out","RTGS transfer",method="RTGS",hold=true),read("RTGS transaction initiated:\nOf Rs.1,23,456.78 from your HDFC Bank A/c XX0000 using Online Banking.\nNot you?Call 18000000000/SMS BLOCK OB to 7000000000"))
   assertEquals(BankFacts(50000,"out","Transfer to account ending 1111",day,method="IMPS",ref="400000000004",hold=true),read("IMPS INR 500.00\nsent from HDFC Bank A/c XX0000 on 25-12-26\nTo A/c xxxxxxxxxx1111\nRef-400000000004\nNot you?Call 18000000000/SMS BLOCK OB to 7000000000"))
   assertEquals(BankFacts(300000,"out","FASTag annual pass",category="ride",hold=true),read("Hi, annual pass issued on FASTag against TN00A0000. Validity: 25/12/2026 to 24/12/2027 or 200 tolls/year. Amt. paid: Rs.3000. - IDFC FIRST Bank","AX-IDFCFB-S"))
@@ -42,6 +43,11 @@ class PayeeMemoryTest {
   val real=Entry(id=1,amount=100,title="MEENA R",category="people",date="2026-11-01");val bulk=Entry(id=2,amount=100,title="MEENA R",category="other",date="2026-12-01",note="Rs.1.00 from SMS · $FILED_TOGETHER")
   val next=Entry(amount=200,title="MEENA R",category="other",date="2026-12-20")
   assertNull(rememberedCategory(next,listOf(bulk),categories));assertEquals("people",rememberedCategory(next,listOf(real,bulk),categories))
+ }
+ @Test fun cardBillWordingIsNotAPurchase(){
+  for(t in listOf("Payment of Rs 20000 was credited to your card ending 0000","Payment Rs12000 received towards credit card","We have received payment of INR 500 on your ICICI Bank Credit Card XX0000","Your credit card payment of Rs 900 was successful"))assertTrue(t,isCardBill(t))
+  for(t in listOf("Spent Rs.500 On HDFC Bank Card 0000 At SHOP","Payment of Rs 500 at METRO SHOP credited using your card","Refund of Rs 90 credited to your card","Rs 500 credited to your A/c by payment from MEENA","Purchase payment received via debit card"))assertFalse(t,isCardBill(t))
+  assertEquals("card_bill",smsResponseKind("card_bill"))
  }
  private fun recall(title:String,vararg h:Entry,direction:String="out",labels:Map<String,String> = categories)=rememberedCategory(Entry(amount=200,title=title,direction=direction),h.toList(),labels)
  @Test fun theLatestChoiceWins(){
@@ -76,9 +82,9 @@ class BankEngineTest {
   store.finish(sms("a",upi("MEENA R")),e,"");val twin=read(store,sms("b",upi("MEENA R","400000000009")))!!;store.finish(sms("b",""),twin.copy(transactionRef="",source="x"),"")
   assertEquals("review",store.entries().single{it.sourceId=="sms:b"}.status)
  }}
- @Test fun transfersAndCardBillsAreAlwaysHeld(){LedgerStore(app).use{store->
+ @Test fun cardBillsAreLeftOutAndTransfersHeld(){LedgerStore(app).use{store->
   store.save(Entry(amount=100,title="Card bill payment",category="bill",date="2026-12-01"))
-  assertEquals("review",read(store,sms("c","HDFC Bank Cardmember, Payment of Rs 20000 was credited to your card ending 0000 on 25/DEC/2026."))!!.status)
+  assertEquals("excluded",read(store,sms("c","HDFC Bank Cardmember, Payment of Rs 20000 was credited to your card ending 0000 on 25/DEC/2026."))!!.status)
  }}
  @Test fun uncertainRowsAreCorrectedButNeverCounted(){LedgerStore(app).use{store->
   val body="Credit Alert!\nRs.500.00 credited to HDFC Bank A/c XX0000 on 25-12-26 from VPA someone@okbank (UPI 400000000003)"

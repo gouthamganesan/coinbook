@@ -35,7 +35,7 @@ internal fun deterministicDate(text:String, fallback:LocalDate):String=resolveEn
 internal fun inr(paise:Long):String=java.text.NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN")).apply{maximumFractionDigits=if(paise%100==0L)0 else 2}.format(paise/100.0)
 internal fun periodStart(period:String,today:LocalDate=LocalDate.now()):LocalDate=when(period){"today"->today;"yesterday"->today.minusDays(1);"week"->today.minusDays(today.dayOfWeek.value-1L);"all"->LocalDate.of(1970,1,1);else->today.withDayOfMonth(1)}
 
-internal fun smsResponseKind(kind:String):String=when(kind.lowercase().replace("-","_")){"entry","transaction"->"entry";"in","out","debit","credit","income","expense"->"review";"ignore","hint","none","non_transaction","nonfinancial","non_financial","not_transaction","other"->"ignore";else->"unknown"}
+internal fun smsResponseKind(kind:String):String=when(kind.lowercase().replace("-","_")){"entry","transaction"->"entry";"card_bill","card_payment","credit_card_payment"->"card_bill";"in","out","debit","credit","income","expense"->"review";"ignore","hint","none","non_transaction","nonfinancial","non_financial","not_transaction","other"->"ignore";else->"unknown"}
 internal fun safeSmsDirection(kind:String,direction:String):String? {if(direction !in listOf("in","out"))return null;val implied=when(kind){"out","debit","expense"->"out";"in","credit","income"->"in";else->null};return direction.takeIf{implied==null||implied==it}}
 
 /** Category IDs are stable; model output may use a display label or common synonym. */

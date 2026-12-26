@@ -16,14 +16,14 @@ internal fun dayMoney(entries:List<Entry>,budget:Long,today:LocalDate=LocalDate.
  return DayMoney(Math.floorDiv(budget-month+day,days.toLong())-day,budget-month,days,day)
 }
 /**
- * The one line Today leads with. Once the month itself is overspent, "over for today" would be a made-up
- * share of old spending, so it says how far over the month is and what today added.
+ * Today leads with what was spent, like every other day. Under it is what the budget allows: once the month
+ * itself is overspent, a daily share would be made up, so it says how far over the month is.
  */
 internal data class DayHeadline(val amount:String,val label:String,val more:String,val over:Boolean)
 internal fun dayHeadline(m:DayMoney,month:String):DayHeadline{
  val togo=if(m.days==1)"last day" else "${m.days} days to go"
- return if(m.month<0)DayHeadline(wholeInr(-m.month),"over in $month","${wholeInr(m.spentToday)} spent today, $togo",true)
- else DayHeadline(wholeInr(kotlin.math.abs(m.left)),if(m.left<0)"over for today" else "left for today","${wholeInr(m.month)} left in $month, $togo",m.left<0)
+ val more=if(m.month<0)"${wholeInr(-m.month)} over in $month, $togo" else if(m.left<0)"${wholeInr(-m.left)} over today’s share, ${wholeInr(m.month)} left in $month" else "${wholeInr(m.left)} more today keeps you on budget, $togo"
+ return DayHeadline(wholeInr(m.spentToday),"spent today",more,m.month<0||m.left<0)
 }
 internal data class MonthGroup(val key:String,val label:String,val amount:Long,val entries:List<Entry>)
 internal data class MonthMoney(val month:YearMonth,val spent:Long,val received:Long,val perDay:Map<LocalDate,Long>,val categories:List<MonthGroup>,val payees:List<MonthGroup>,
@@ -41,27 +41,6 @@ internal fun monthMoney(entries:List<Entry>,labels:Map<String,String>,month:Year
   if(hasBefore&&upTo>0)upTo(before)else null,upTo(month),here.count{it.first.status=="review"})
 }
 
-internal const val CANNOT_ANSWER="Can’t answer that one yet. Try “how much on coffee this month?” or “biggest payment last month?”"
-/** Questions outside what the app adds up. Better no answer than this month's total under another name. */
-internal fun unanswerable(text:String)=Regex("(?i)\\b(?:last|past|previous)\\s+(?:week|year|quarter|\\d+)|\\b(?:this|per|a|each|every)\\s+(?:year|quarter)\\b|\\baverage\\b|\\bcompar|\\b(?:in|during|since|for)\\s+(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\\b|\\b(?:over|above|below|under|more than|less than)\\s+(?:₹|rs\\.?)?\\s*\\d").containsMatchIn(text)
-internal data class LedgerAnswer(val value:String,val label:String,val entries:List<Entry>)
-/** The model only picks the filter. Every number here is added up from counted entries. */
-internal fun ledgerAnswer(text:String,query:org.json.JSONObject,entries:List<Entry>,labels:Map<String,String>,budget:Long,today:LocalDate=LocalDate.now()):LedgerAnswer{
- val period=if(Regex("(?i)\\blast month\\b").containsMatchIn(text))"last_month" else query.optString("period","month")
- val metric=query.optString("metric","sum")
- if(metric=="left"){val m=dayMoney(entries,budget,today);return LedgerAnswer(wholeInr(kotlin.math.abs(m.month)),if(m.month>=0)"left this month" else "over this month",emptyList())}
- val from=if(period=="last_month")today.minusMonths(1).withDayOfMonth(1)else periodStart(period,today)
- val until=when(period){"yesterday"->today;"last_month"->today.withDayOfMonth(1);else->today.plusDays(1)}
- val wanted=query.optJSONArray("categories")?.let{a->(0 until a.length()).map{resolveCategory(a.optString(it),labels)}.filter{it!="other"||a.length()==1}}.orEmpty().distinct()
- val merchant=query.optString("merchant").take(100).takeUnless{it.equals("null",true)}.orEmpty();val income=query.optString("direction")=="in"
- val coffeeOnly=wanted==listOf("eat")&&merchant.isBlank()&&(asksAboutCoffee(text)||query.optJSONArray("categories")?.optString(0).equals("coffee",true))
- val hits=sortEntriesByChronology(entries.filter{it.status=="posted"&&(it.direction=="in")==income&&it.date>=from.toString()&&it.date<until.toString()&&(wanted.isEmpty()||it.category in wanted)&&(merchant.isBlank()||it.title.contains(merchant,true))&&(!coffeeOnly||isCoffee(it))})
- val on=when{merchant.isNotBlank()->" at $merchant";coffeeOnly->" on coffee";wanted.isNotEmpty()->" on "+wanted.joinToString(" and "){(labels[it]?:"Other").lowercase()};else->""}
- val span=when(period){"today"->"today";"yesterday"->"yesterday";"week"->"this week";"last_month"->"last month";"all"->"in all your records";else->"this month"}
- val count="${hits.size} ${if(hits.size==1)"payment" else "payments"}"
- return when{
-  metric=="count"->LedgerAnswer("${hits.size}",(if(hits.size==1)"payment" else "payments")+"$on $span",hits.take(5))
-  metric=="biggest"&&hits.isNotEmpty()->hits.sortedByDescending{it.amount}.let{LedgerAnswer(inr(it.first().amount),"biggest payment$on $span",it.take(3))}
-  else->LedgerAnswer(wholeInr(hits.sumOf{it.amount}),"${if(income)"received" else "spent"}$on $span, $count",hits.take(5))
- }
-}
+internal const val CANNOT_ANSWER="Couldn’t work that one out. Try naming a shop, a category or some dates."
+/** A figure with its label, or only a sentence. [groups] are named totals, largest first. */
+internal data class LedgerAnswer(val value:String,val label:String,val entries:List<Entry>,val groups:List<Pair<String,Long>> = emptyList())

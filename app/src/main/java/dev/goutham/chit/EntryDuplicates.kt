@@ -43,4 +43,10 @@ fun entryDuplicate(candidate:Entry,existing:Entry):EntryDuplicate? {
  val manualAgainstBank=bankSource(candidate)!=bankSource(existing)
  return if(manualAgainstBank||merchantTitles(candidate).any{a->merchantTitles(existing).any{b->merchantOverlap(a,b)}})EntryDuplicate(EntryDuplicateKind.LIKELY,existing)else null
 }
+/** Sure enough to leave out without asking: a shop's own message or a typed entry, and the bank's message for the same payment. */
+internal fun isCertainDuplicate(a:Entry,b:Entry)=(bankSender(a.sender)!=null)!=(bankSender(b.sender)!=null)&&merchantTitles(a).any{x->merchantTitles(b).any{y->merchantOverlap(x,y)}}
+private val duplicateOf=Regex("^Duplicate of an existing entry \\(ID (\\d+)\\)\\.")
+internal fun Entry.asDuplicateOf(id:Long)=copy(status="excluded",note="Duplicate of an existing entry (ID $id). "+note)
+/** The entry this one repeats, while it is still left out for that reason. */
+internal fun originalOf(e:Entry,entries:List<Entry>):Entry?=e.takeIf{it.status=="excluded"}?.let{duplicateOf.find(it.note)}?.groupValues?.get(1)?.toLongOrNull()?.let{id->entries.firstOrNull{it.id==id}}
 fun findEntryDuplicate(candidate:Entry,existing:List<Entry>):EntryDuplicate?=existing.mapNotNull{entryDuplicate(candidate,it)}.minByOrNull{it.kind.ordinal}

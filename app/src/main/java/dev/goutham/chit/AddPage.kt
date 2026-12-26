@@ -38,7 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 
-private val Examples=listOf("250 coffee at Blue Tokai","90 auto and 140 lunch yesterday","salary 85k","how much on coffee this month?")
+private val Examples=listOf("250 coffee at Blue Tokai","90 auto and 140 lunch yesterday","where did my money go last week?","payments over 500 in December")
 
 /** What the view model made of the sentence. Kept as one value so a closing page can hold its last look. */
 private class SentenceState(val text:String,val analyzing:Boolean,val message:String,val previews:List<Entry>,val answer:LedgerAnswer?)
@@ -198,9 +198,10 @@ private fun lowerDay(day:String)=dayLabel(day).let{if(it=="Today"||it=="Yesterda
 @Composable private fun Answer(answer:LedgerAnswer,entries:List<Entry>,onEntry:(Entry)->Unit){
  val current=remember(answer,entries){val ids=answer.entries.map{it.id};val byId=entries.filter{it.id in ids}.associateBy{it.id};ids.mapNotNull(byId::get)}
  Column(Modifier.fillMaxWidth().padding(top=20.dp,bottom=12.dp).semantics(mergeDescendants=true){liveRegion=LiveRegionMode.Polite}){
-  BigAmount(answer.value,Modifier.fillMaxWidth())
-  Text(answer.label,style=MaterialTheme.typography.bodyLarge)
+  if(answer.value.isNotEmpty())BigAmount(answer.value,Modifier.fillMaxWidth())
+  Text(answer.label,style=if(answer.value.isEmpty())MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
  }
+ answer.groups.forEachIndexed{i,(name,amount)->PaperRow(name,Modifier.semantics(mergeDescendants=true){},divider=i<answer.groups.lastIndex){Text(wholeInr(amount),style=MaterialTheme.typography.titleSmall,maxLines=1)}}
  current.forEachIndexed{i,e->EntryRow(e,showDate=true,divider=i<current.lastIndex){onEntry(e)}}
 }
 

@@ -40,9 +40,9 @@ import kotlin.math.abs
 private const val TEAR=420
 
 /** [focus] is a source ID to show first, e.g. from a notification. */
-@Composable internal fun CheckScreen(ui:UiState,vm:ChitViewModel,focus:String?,onToday:()->Unit,onSplit:(Entry,String)->Unit){
+@Composable internal fun CheckScreen(ui:UiState,vm:ChitViewModel,focus:String?,onToday:()->Unit,onSplit:(Entry,String)->Unit,onAdd:(String)->Unit){
  val p=LocalPaper.current;val saving by vm.saving.collectAsStateWithLifecycle()
- val queue=remember(ui.entries){sortEntriesByChronology(ui.entries.filter{it.status=="review"})}
+ val queue=remember(ui.entries,ui.unread){sortEntriesByChronology(ui.entries.filter{it.status=="review"}+ui.unread.map(::unreadEntry))}
  // The slip in hand stays put when new messages arrive, and an undone one comes straight back.
  var shownId by rememberSaveable{mutableStateOf<Long?>(null)};var leftId by rememberSaveable{mutableStateOf<Long?>(null)}
  var any by rememberSaveable{mutableStateOf(false)}
@@ -77,7 +77,7 @@ private const val TEAR=420
      if(pull<.25f){val t=pull/.25f;translationY=18.dp.toPx()*t;rotationZ=1.5f*t}
      else{val t=(pull-.25f)/.75f;translationX=-30.dp.toPx()*t;translationY=lerp(18.dp.toPx(),-1.15f*size.height,t);rotationZ=lerp(1.5f,-9f,t)}
     }.padding(start=EdgePadding,end=EdgePadding,bottom=24.dp)){
-     Slip{if(shown==null)AllChecked(ui,any,onToday)else CheckSlip(shown,ui,vm,ready,onSplit)}
+     Slip{if(shown==null)AllChecked(ui,any,onToday)else if(shown.status==UNREAD)UnreadSlip(shown,onAdd={if(ready())onAdd(shown.sourceId.orEmpty())},onDismiss={if(ready())vm.dismissMessage(shown.sourceId.orEmpty())})else CheckSlip(shown,ui,vm,ready,onSplit)}
     }
    }
   }
@@ -107,10 +107,23 @@ private object SlipShape:Shape{
  val p=LocalPaper.current;val h=remember(ui.entries,ui.budget){dayHeadline(dayMoney(ui.entries,ui.budget),datePattern(java.time.LocalDate.now(),"MMMM"))}
  Question(if(any)"All checked" else "Nothing to check")
  InkArt(R.drawable.art_checked,Modifier.align(Alignment.CenterHorizontally).padding(bottom=8.dp))
- BigAmount(h.amount,color=if(h.over)p.red else p.accent,size=76.dp)
+ BigAmount(h.amount,color=p.accent,size=76.dp)
  Text(h.label,Modifier.padding(top=4.dp),style=MaterialTheme.typography.titleMedium)
+ Text(h.more,Modifier.padding(top=2.dp),color=if(h.over)p.red else p.quiet,style=MaterialTheme.typography.bodyMedium)
  Text("New bank messages that need you will show up here.",Modifier.padding(top=2.dp,bottom=20.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)
  PrimaryButton("Back to today",Modifier.padding(bottom=8.dp),onClick=onToday)
+}
+
+internal const val UNREAD="unread"
+/** Lets an unread message queue with the payments. It is never stored: its ID is negative and only holds its place. */
+internal fun unreadEntry(s:Sms)=Entry(id=s.id.hashCode()-(1L shl 33),amount=moneyEvidence(s.body).firstOrNull{!balanceEvidence(s.body,it)}?.paise?:0,title="",direction=if(Regex("(?i)\\b(?:credited|received|refund\\w*)\\b").containsMatchIn(s.body)&&!Regex("(?i)\\b(?:debited|spent|sent|paid)\\b").containsMatchIn(s.body))"in" else "out",
+ date=deterministicDate(s.body,java.time.Instant.ofEpochMilli(s.timestamp).atZone(java.time.ZoneId.systemDefault()).toLocalDate()),status=UNREAD,sourceId=s.id,source=s.body,sender=s.sender,occurredAt=s.timestamp)
+@Composable private fun UnreadSlip(entry:Entry,onAdd:()->Unit,onDismiss:()->Unit){
+ Question("Is this a payment?")
+ Text("Podhum couldn’t work this message out.",color=LocalPaper.current.quiet,style=MaterialTheme.typography.bodyMedium)
+ OriginalWords(entry,Modifier.padding(top=16.dp,bottom=20.dp))
+ PrimaryButton("Add it myself",onClick=onAdd)
+ QuietButton("Not a payment",Modifier.fillMaxWidth().padding(top=8.dp),onClick=onDismiss)
 }
 
 /** The reader keeps an unreadable message with a guessed direction, and says so in the note. */

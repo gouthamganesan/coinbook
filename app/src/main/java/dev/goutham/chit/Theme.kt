@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
-/** A black board that every white day sheet hangs from. Red only ever means "over" or "delete". */
+/** A dark board that every white day sheet hangs from. Red only ever means "over" or "delete". */
 @Immutable data class Paper(
  val board:Color,val onBoard:Color,val onBoardQuiet:Color,
  val sheet:Color,val ink:Color,val quiet:Color,val line:Color,val tint:Color,
@@ -37,6 +37,19 @@ private val DarkPaper=Paper(
  snack=Color(0xffededed),onSnack=Color(0xff333333),snackAction=Color.Black,
  heat=listOf(Color(0xff363636) to Color(0xfff2f2f2),Color(0xff6b6b6b) to Color.White,Color(0xfff2f2f2) to Color(0xff111111)),dark=true)
 
+/** Colours for the board, buttons and calendar. Paper, text and red stay the same, and red keeps its one meaning. */
+internal class Accent(val key:String,val label:String,private val light:List<Long>,private val dark:List<Long>){
+ fun on(p:Paper):Paper{if(key=="black")return p;val c=(if(p.dark)dark else light).map{Color(it)}
+  return p.copy(board=c[0],onBoardQuiet=c[1],accent=c[2],onAccent=c[3],tint=c[4],line=c[5],heat=listOf(c[6] to p.ink,c[7] to if(p.dark)Color.White else Color.Black,c[2] to c[3]))}
+ /** What the picker shows. */
+ fun swatch(dark:Boolean)=if(key=="black")(if(dark)DarkPaper else LightPaper).accent else Color((if(dark)this.dark else light)[2])
+}
+internal val Accents=listOf(
+ Accent("black","Black",emptyList(),emptyList()),
+ Accent("green","Green",listOf(0xff0b5a3e,0xffc4e2d4,0xff0b6b48,0xffffffff,0xffe6f2ec,0xffd5e0da,0xffb9dccb,0xff74b797),listOf(0xff0b3426,0xff9cc4b1,0xff74d6aa,0xff06281b,0xff14241d,0xff2b3a33,0xff1f4b39,0xff2f7a5b)),
+ Accent("blue","Blue",listOf(0xff173f7a,0xffc5d6f0,0xff1d4f9a,0xffffffff,0xffe9eff9,0xffd6dee9,0xffc0d2ee,0xff84a8dd),listOf(0xff14294a,0xffa3bbdf,0xff94bbf5,0xff071d3d,0xff151e2c,0xff2b3543,0xff233f69,0xff3f6cae)),
+ Accent("plum","Plum",listOf(0xff4a2a63,0xffdccbea,0xff5f3580,0xffffffff,0xfff2ecf7,0xffe2dae8,0xffdac8e8,0xffb090ca),listOf(0xff33204a,0xffc0a9d6,0xffcfa8ee,0xff2a0f40,0xff211a29,0xff39303f,0xff4a2f63,0xff7a539c)),
+)
 val LocalPaper=staticCompositionLocalOf{LightPaper}
 internal val LocalCategoryLabels=staticCompositionLocalOf<Map<String,String>>{categories}
 
@@ -57,9 +70,9 @@ private val PaperType=Typography().let{t->
  )
 }
 
-@Composable internal fun PaperTheme(theme:String,labels:Map<String,String>,content:@Composable ()->Unit){
+@Composable internal fun PaperTheme(theme:String,accent:String,labels:Map<String,String>,icons:Map<String,String>,content:@Composable ()->Unit){
  val dark=theme=="dark"||(theme=="system"&&isSystemInDarkTheme())
- val p=if(dark)DarkPaper else LightPaper
+ val p=remember(dark,accent){val base=if(dark)DarkPaper else LightPaper;Accents.firstOrNull{it.key==accent}?.on(base)?:base}
  val view=LocalView.current
  // The status bar always sits on the dark board, so its icons stay light in both themes.
  SideEffect{(view.context as? Activity)?.let{WindowCompat.getInsetsController(it.window,view).apply{isAppearanceLightStatusBars=false;isAppearanceLightNavigationBars=!dark}}}
@@ -70,5 +83,5 @@ private val PaperType=Typography().let{t->
    surfaceContainerLowest=p.sheet,surfaceContainerLow=p.sheet,surfaceContainer=p.sheet,surfaceContainerHigh=p.sheet,surfaceContainerHighest=p.tint,outline=if(dark)Color(0xff757575)else Color(0xff767676),outlineVariant=p.line,error=p.red,onError=p.onRed,surfaceTint=p.sheet),
   typography=PaperType,
   shapes=Shapes(extraSmall=RoundedCornerShape(12.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(14.dp),large=RoundedCornerShape(24.dp),extraLarge=RoundedCornerShape(24.dp)),
- ){CompositionLocalProvider(LocalPaper provides p,LocalCategoryLabels provides labels,LocalContentColor provides p.ink,content=content)}
+ ){CompositionLocalProvider(LocalPaper provides p,LocalCategoryLabels provides labels,LocalCategoryIcons provides icons,LocalContentColor provides p.ink,content=content)}
 }

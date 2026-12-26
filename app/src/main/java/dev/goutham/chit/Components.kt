@@ -41,7 +41,6 @@ internal fun datePattern(day:LocalDate,pattern:String):String=day.format(DateTim
 internal fun dayLabel(day:String,today:LocalDate=LocalDate.now()):String=runCatching{LocalDate.parse(day)}.getOrNull()?.let{when(it){today->"Today";today.minusDays(1)->"Yesterday";else->datePattern(it,if(it.year==today.year)"EEE, d MMM" else "d MMM yyyy")}}?:day
 internal fun clockLabel(time:String):String?=runCatching{LocalTime.parse(time).format(DateTimeFormatter.ofPattern("h:mm a",Locale.ENGLISH)).lowercase(Locale.ENGLISH)}.getOrNull()
 
-@DrawableRes internal fun categoryIcon(id:String):Int=when(id){"eat"->R.drawable.ic_symbol_eat;"groc"->R.drawable.ic_symbol_groc;"ride"->R.drawable.ic_symbol_ride;"fuel"->R.drawable.ic_symbol_fuel;"park"->R.drawable.ic_symbol_park;"rent"->R.drawable.ic_symbol_rent;"bill"->R.drawable.ic_symbol_bill;"fun"->R.drawable.ic_symbol_fun;"shop"->R.drawable.ic_symbol_shop;"health"->R.drawable.ic_symbol_health;"people"->R.drawable.ic_symbol_people;"salary"->R.drawable.ic_symbol_salary;"refund"->R.drawable.ic_symbol_refund;"income"->R.drawable.ic_symbol_income;else->R.drawable.ic_symbol_category}
 
 // Atoms ------------------------------------------------------------------------------------------
 /** Pass a label only when the icon stands alone; icons beside text stay silent for TalkBack. */
@@ -100,12 +99,12 @@ internal fun clockLabel(time:String):String?=runCatching{LocalTime.parse(time).f
  Column(modifier.fillMaxWidth().padding(vertical=20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){InkArt(art);Text(text,color=LocalPaper.current.quiet,style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center)}
 
 // Rows -------------------------------------------------------------------------------------------
-@Composable internal fun PaperRow(title:String,modifier:Modifier=Modifier,@DrawableRes icon:Int?=null,subtitle:String?=null,divider:Boolean=true,onClick:(()->Unit)?=null,trailing:@Composable RowScope.()->Unit={}){
+@Composable internal fun PaperRow(title:String,modifier:Modifier=Modifier,@DrawableRes icon:Int?=null,subtitle:String?=null,divider:Boolean=true,onClick:(()->Unit)?=null,below:(@Composable ColumnScope.()->Unit)?=null,trailing:@Composable RowScope.()->Unit={}){
  val p=LocalPaper.current
  Column(modifier.fillMaxWidth().then(if(onClick!=null)Modifier.clickable(onClick=onClick)else Modifier)){
   Row(Modifier.fillMaxWidth().heightIn(min=60.dp).padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
    if(icon!=null)Symbol(icon,tint=p.quiet)
-   Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.bodyLarge);if(!subtitle.isNullOrBlank())Text(subtitle,color=p.quiet,style=MaterialTheme.typography.bodySmall)}
+   Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.bodyLarge);if(!subtitle.isNullOrBlank())Text(subtitle,color=p.quiet,style=MaterialTheme.typography.bodySmall);below?.invoke(this)}
    trailing()
   }
   if(divider)HorizontalDivider(color=p.line)
@@ -114,7 +113,7 @@ internal fun clockLabel(time:String):String?=runCatching{LocalTime.parse(time).f
 /** The second line says what matters: unchecked, part of a split, or category and time. */
 internal fun entrySubtitle(e:Entry,labels:Map<String,String>,showDate:Boolean):String=when{
  e.status=="review"->"Not counted until you check it"
- else->listOfNotNull(labels[e.category]?:"Other",e.splitTotal?.let{"part of ${inr(it)}"},if(showDate)dayLabel(e.date).replaceFirstChar{it.lowercase()}.takeIf{it in listOf("today","yesterday")}?:dayLabel(e.date) else e.transactionTime?.let(::clockLabel)).joinToString(", ")
+ else->listOfNotNull(labels[e.category]?:"Other",e.splitTotal?.let{"part of ${inr(it)}"},if(showDate)dayLabel(e.date).replaceFirstChar{it.lowercase()}.takeIf{it in listOf("today","yesterday")}?:dayLabel(e.date) else (e.transactionTime?:messageClock(e))?.let(::clockLabel)).joinToString(", ")
 }
 @Composable internal fun EntryRow(e:Entry,showDate:Boolean=false,divider:Boolean=true,onClick:()->Unit){
  val p=LocalPaper.current;val waiting=e.status!="posted"

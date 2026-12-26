@@ -27,7 +27,7 @@ class EntryChronologyTest {
 
     @Test fun sameDayReceiptOrdersEntriesButIsClearlyLabelled() {
         val received = sms(2, "2026-11-10T15:01:00Z")
-        assertEquals("Received 8:31 pm", entryTimeLabel(received, zone))
+        assertEquals("8:31 pm", entryTimeLabel(received, zone))
         assertEquals(listOf(2L, 1L, 3L), sortEntriesByChronology(listOf(entry(1, time = "20:30"),
             entry(3), received), zone).map { it.id })
     }
@@ -47,7 +47,7 @@ class EntryChronologyTest {
 
     @Test fun receiptDayIsEvaluatedInTheDeviceTimezone() {
         val received = sms(1, "2026-11-09T19:00:00Z")
-        assertEquals("Received 12:30 am", entryTimeLabel(received, zone))
+        assertEquals("12:30 am", entryTimeLabel(received, zone))
         assertEquals("Received 9 Nov, 7:00 pm", entryTimeLabel(received, ZoneId.of("UTC")))
         assertEquals(listOf(1L, 2L), sortEntriesByChronology(listOf(entry(2), received), zone).map { it.id })
     }

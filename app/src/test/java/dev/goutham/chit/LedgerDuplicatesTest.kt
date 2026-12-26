@@ -20,6 +20,24 @@ class LedgerDuplicatesTest {
  @Test fun duplicateInsideNewBatchRollsBackEverything(){assertThrows(EntryDuplicateException::class.java){store.saveAll(listOf(row(ref="123456789012"),row(ref="123456789012")),true)};assertTrue(store.entries().isEmpty())}
  @Test fun earlierImportsStillBlockStrongMatchesAndWarnOnLikelyOnes(){store.save(row(source="import:a",ref="123456789012"));assertThrows(EntryDuplicateException::class.java){store.save(row(source="sms:a",ref="123456789012"),true)};assertEquals(EntryDuplicateKind.LIKELY,assertThrows(EntryDuplicateException::class.java){store.save(row("Transport"))}.duplicate.kind);assertEquals(1,store.entries().size)}
  @Test fun smsAcknowledgesStrongDuplicateAndQueuesLikelyDuplicate(){store.save(row("Transport",ref="123456789012"));val same=Sms("sms:a","Rs250 paid UPI Ref 123456789012","BANK",1);store.enqueue(same);store.finish(same,row(source=same.id,ref="123456789012"),"done");assertEquals(1,store.entries().size);assertEquals(1,store.count("done"));val possible=Sms("sms:b","Rs250 paid to Santosh","BANK",2);store.enqueue(possible);store.finish(possible,row("Santosh Kumar",source=possible.id),"done");assertEquals("review",store.entries().first{it.sourceId==possible.id}.status)}
+ private fun receive(id:String,sender:String,title:String,ref:String="",status:String="posted"){val s=Sms("sms:$id","Rs250 $title",sender,1);store.enqueue(s);store.finish(s,row(title,s.id,ref,status).copy(sender=sender,source=s.body),"done")}
+ private fun find(id:String)=store.entries().single{it.sourceId=="sms:$id"}
+ @Test fun aShopMessageAfterTheBanksIsTaggedAndLinked(){
+  receive("bank","AD-HDFCBK-S","CORNER BOOKS","123456789012");receive("shop","AX-CORNER-S","Corner Books",status="review")
+  assertEquals("posted",find("bank").status);assertEquals("excluded",find("shop").status);assertEquals(find("bank"),originalOf(find("shop"),store.entries()))
+ }
+ @Test fun theBanksMessageReplacesAWaitingShopMessage(){
+  receive("shop","AX-CORNER-S","Corner Books",status="review");receive("bank","AD-HDFCBK-S","CORNER BOOKS","123456789012")
+  assertEquals("posted",find("bank").status);assertEquals(find("bank").id,originalOf(find("shop"),store.entries())?.id)
+ }
+ @Test fun aCountedEntryStaysTheOriginal(){
+  store.save(row("Corner Books"));receive("bank","AD-HDFCBK-S","CORNER BOOKS","123456789012")
+  assertEquals("excluded",find("bank").status);assertEquals(1,store.entries().count{it.status=="posted"})
+ }
+ @Test fun doubtfulRepeatsAreStillAsked(){
+  receive("a","AD-HDFCBK-S","CORNER BOOKS");receive("b","AD-HDFCBK-S","CORNER BOOKS");assertEquals("review",find("b").status)
+  receive("c","AX-CORNER-S","Something Else");assertEquals("posted",find("c").status);assertNull(originalOf(find("b"),store.entries()))
+ }
  @Test fun ownEditsAndExcludedIntentRemainPossible(){store.save(row(source="sms:a"));val original=store.entries().single();store.save(original.copy(title="Better description"));store.save(original.copy(status="excluded"));store.save(row("Transport"));assertEquals(2,store.entries().size);assertEquals("excluded",store.entries().first{it.id==original.id}.status)}
  @Test fun oldStrongDuplicatesCanStillBeExcluded(){val one=row(source="sms:a",ref="123456789012");store.save(one);val db=store.writableDatabase;db.execSQL("INSERT INTO entries(amount,title,category,direction,day,status,source_id,source,sender,note,transaction_ref) VALUES(25000,'Coffee','coffee','out','2026-11-10','review','sms:b','','','','123456789012')");val duplicate=store.entries().first{it.sourceId=="sms:b"};store.save(duplicate.copy(status="excluded"));assertEquals("excluded",store.entries().first{it.sourceId=="sms:b"}.status)}
  @Test fun useExistingExcludesOnlyCandidateAndKeepsSourceEvidence(){

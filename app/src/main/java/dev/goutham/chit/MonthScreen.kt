@@ -62,7 +62,7 @@ import kotlin.math.abs
    else{
     item(key="by"){Choice(listOf("cat" to "Categories","who" to "Payees"),grouping,side.padding(top=24.dp,bottom=8.dp)){grouping=it}}
     groups.forEach{g->val on=open==g.key
-     item(key="group:${g.key}"){GroupBar(g,g.amount.toFloat()/top,on,side){open=if(on)null else g.key}}
+     item(key="group:${g.key}"){GroupBar(g,g.amount.toFloat()/top,on,side,ui.categoryBudgets[g.key].takeIf{grouping=="cat"}){open=if(on)null else g.key}}
      if(on)items(g.entries,key={"entry:${it.id}"}){e->Box(side.padding(start=16.dp)){EntryRow(e,showDate=true,divider=e!==g.entries.last()){onEntry(e)}}}
     }
    }
@@ -109,7 +109,7 @@ private fun comparison(m:MonthMoney,current:Boolean):String?{
  }}
 }
 
-@Composable private fun GroupBar(g:MonthGroup,share:Float,open:Boolean,modifier:Modifier,onClick:()->Unit){
+@Composable private fun GroupBar(g:MonthGroup,share:Float,open:Boolean,modifier:Modifier,limit:Long?=null,onClick:()->Unit){
  val p=LocalPaper.current
  Column(Modifier.fillMaxWidth().clickable(onClickLabel=if(open)"Hide payments" else "Show payments",role=Role.Button,onClick=onClick).semantics{stateDescription=if(open)"Expanded" else "Collapsed"}.then(modifier).heightIn(min=56.dp).padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
   Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
@@ -117,5 +117,6 @@ private fun comparison(m:MonthMoney,current:Boolean):String?{
    Text(wholeInr(g.amount),style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight(600))
   }
   Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.tint)){Box(Modifier.fillMaxWidth(share.coerceIn(0f,1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(p.accent))}
+  if(limit!=null)Text(limitLine(g.amount,limit),color=if(g.amount>limit)p.red else p.quiet,style=MaterialTheme.typography.bodySmall)
  }
 }

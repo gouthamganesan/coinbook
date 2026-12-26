@@ -4,22 +4,32 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -37,7 +47,7 @@ import kotlinx.coroutines.withContext
   "budget"->BudgetPage(ui,vm,onClose)
   "categories"->CategoriesPage(ui,vm,onClose)
   "messages"->MessagesPage(ui,vm,phone,onClose)
-  "excluded"->ExcludedPage(ui,vm,onClose)
+  "excluded"->ExcludedPage(ui,onEntry,onClose)
   else->SettingsHome(ui,vm,phone,onOpen,onClose)
  }
 }
@@ -51,11 +61,11 @@ private fun messagesOn(ui:UiState)=ui.sms&&ui.smsPermission
  val excluded=remember(ui.entries){ui.entries.count{it.status=="excluded"}}
  val version=remember{runCatching{context.packageManager.getPackageInfo(context.packageName,0).versionName}.getOrNull().orEmpty()}
  FullPage("Settings",onClose){
-  PaperRow("Monthly budget",icon=R.drawable.ic_symbol_budget,subtitle=inr(ui.budget),onClick={onOpen("budget")})
+  PaperRow("Budget",icon=R.drawable.ic_symbol_budget,subtitle="${inr(ui.budget)} a month"+if(ui.categoryBudgets.isEmpty())"" else ", ${count(ui.categoryBudgets.size,"category budget","category budgets")}",onClick={onOpen("budget")})
   PaperRow("Categories",icon=R.drawable.ic_symbol_category,subtitle=count(ui.categoryLabels.size,"category","categories"),onClick={onOpen("categories")})
   PaperRow("Bank messages",icon=R.drawable.ic_symbol_messages,subtitle=when{
    !messagesOn(ui)->"Off"
-   ui.errors>0->"${ui.errors} couldn’t be read"
+   ui.errors>0->"${ui.errors} waiting in Check"
    ui.pending>0->if(ui.paused)"Paused, ${ui.pending} waiting" else "${ui.pending} waiting"
    else->"On"
   },onClick={onOpen("messages")})
@@ -66,6 +76,11 @@ private fun messagesOn(ui:UiState)=ui.sms&&ui.smsPermission
   // Three equal columns would break "System" mid-word at the largest text sizes.
   if(LocalDensity.current.fontScale>1.5f)FlowRow(Modifier.padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){themes.forEach{(key,label)->PaperChip(label,selected=ui.theme==key){vm.setting("theme",key)}}}
   else Choice(themes,ui.theme,Modifier.padding(top=8.dp)){vm.setting("theme",it)}
+  Row(Modifier.fillMaxWidth().padding(top=16.dp).selectableGroup()){Accents.forEach{a->val on=ui.accent==a.key
+   Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).selectable(on,role=Role.RadioButton){vm.setting("accent",a.key)}.padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
+    Box(Modifier.size(44.dp).then(if(on)Modifier.border(2.dp,p.ink,CircleShape)else Modifier).padding(5.dp).clip(CircleShape).background(a.swatch(p.dark)))
+    Text(a.label,color=if(on)p.ink else p.quiet,style=MaterialTheme.typography.bodySmall,fontWeight=FontWeight(if(on)600 else 400),maxLines=1)
+   }}}
   Text("Podhum keeps everything on this phone. It has no internet access.",Modifier.padding(top=24.dp,bottom=8.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)
   PaperRow("Font licence",subtitle="Anek Latin, SIL Open Font License",divider=false,onClick={licence=true})
   if(version.isNotBlank())Text("Version $version",color=p.quiet,style=MaterialTheme.typography.bodySmall)
@@ -74,42 +89,6 @@ private fun messagesOn(ui:UiState)=ui.sms&&ui.smsPermission
   val text by produceState(""){value=withContext(Dispatchers.IO){runCatching{context.assets.open("AnekLatin-OFL.txt").bufferedReader().use{it.readText()}}.getOrDefault("The licence text couldn’t be opened.")}}
   PaperSheet("Font licence",{licence=false}){Text(text,style=MaterialTheme.typography.bodySmall)}
  }
-}
-
-@Composable private fun BudgetPage(ui:UiState,vm:ChitViewModel,onClose:()->Unit){
- var amount by rememberSaveable{mutableStateOf(amountInput(ui.budget))};var error by rememberSaveable{mutableStateOf("")}
- fun save(){val paise=amountPaise(amount);if(paise==null)error="Enter an amount above zero, with up to 2 decimals." else{vm.setting("budget",paise.toString());vm.say("Monthly budget is ${inr(paise)}");onClose()}}
- FullPage("Monthly budget",onClose,footer={PrimaryButton("Save budget"){save()}}){
-  OutlinedTextField(amount,{amount=it;error=""},Modifier.fillMaxWidth(),label={Text("Amount for each month")},prefix={Text("₹")},isError=error.isNotEmpty(),singleLine=true,
-   keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal,imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={save()}))
-  ErrorLine(error)
- }
-}
-
-@Composable private fun CategoriesPage(ui:UiState,vm:ChitViewModel,onClose:()->Unit){
- val p=LocalPaper.current;val error by vm.categoryError.collectAsStateWithLifecycle();val saving by vm.saving.collectAsStateWithLifecycle()
- var name by rememberSaveable{mutableStateOf("")};var renaming by rememberSaveable{mutableStateOf<String?>(null)}
- LaunchedEffect(Unit){vm.clearCategoryError()}
- fun add(){if(name.isNotBlank()&&!saving){val added=name.trim();vm.addCategory(name){name="";vm.say("$added added")}}}
- FullPage("Categories",onClose){
-  CategoryField(name,"New category",if(renaming==null)error else ""){name=it;vm.clearCategoryError()}
-  PrimaryButton("Add category",Modifier.padding(top=12.dp,bottom=16.dp),enabled=name.isNotBlank()&&!saving){add()}
-  ui.categoryLabels.forEach{(id,label)->key(id){
-   if(id.startsWith("custom:"))PaperRow(label,icon=categoryIcon(id),subtitle="Tap to rename",onClick={vm.clearCategoryError();renaming=id}){Symbol(R.drawable.ic_symbol_edit,tint=p.quiet)}
-   else PaperRow(label,icon=categoryIcon(id))
-  }}
- }
- renaming?.let{id->key(id){
-  var next by rememberSaveable{mutableStateOf(ui.categoryLabels[id].orEmpty())}
-  PaperSheet("Rename category",{renaming=null;vm.clearCategoryError()}){close->
-   CategoryField(next,"Category name",error){next=it;vm.clearCategoryError()}
-   PrimaryButton("Save name",Modifier.padding(top=16.dp),enabled=next.isNotBlank()&&!saving){vm.renameCategory(id,next){close{renaming=null}}}
-  }
- }}
-}
-@Composable private fun CategoryField(value:String,label:String,error:String,onChange:(String)->Unit){
- OutlinedTextField(value,onChange,Modifier.fillMaxWidth(),label={Text(label)},isError=error.isNotEmpty(),singleLine=true,keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Sentences,imeAction=ImeAction.Done))
- ErrorLine(error)
 }
 
 private class ReaderState(val text:String,val action:String="",val working:Boolean=false)
@@ -173,26 +152,22 @@ private fun plainReasons(summary:String):List<String> = summary.lines().filter{i
 @Composable private fun Figure(label:String,n:Int,divider:Boolean=true)=PaperRow(label,Modifier.semantics(mergeDescendants=true){},divider=divider){Text("$n",style=MaterialTheme.typography.titleSmall)}
 
 /** Can hold thousands of rows, so it builds its own frame around a lazy list. */
-@Composable private fun ExcludedPage(ui:UiState,vm:ChitViewModel,onClose:()->Unit){
- val p=LocalPaper.current;val saving by vm.saving.collectAsStateWithLifecycle()
+@Composable private fun ExcludedPage(ui:UiState,onEntry:(Entry)->Unit,onClose:()->Unit){
+ val p=LocalPaper.current
  val rows=remember(ui.entries){sortEntriesByChronology(ui.entries.filter{it.status=="excluded"})}
- var asking by remember{mutableStateOf<Pair<Long,EntryDuplicate>?>(null)}
- fun restore(e:Entry,anyway:Boolean){if(!saving){asking=null;vm.save(e.copy(status="posted"),"Counted again",allowRepeat=anyway,onRepeat={asking=e.id to it.duplicate})}}
+ val (twins,rest)=remember(rows){rows.partition{originalOf(it,ui.entries)!=null}}
+ fun LazyListScope.section(title:String,part:List<Entry>,why:(Entry)->String){
+  if(part.isEmpty())return
+  if(title.isNotEmpty())item(key="title:$title"){SectionTitle(title)}
+  items(part,key={it.id}){e->PaperRow(e.title.ifBlank{"Untitled"},Modifier.animateItem(),icon=categoryIcon(e.category),subtitle=why(e),onClick={onEntry(e)}){Text((if(e.direction=="in")"+" else "")+inr(e.amount),color=p.quiet,style=MaterialTheme.typography.titleSmall,maxLines=1)}}
+ }
  Surface(Modifier.fillMaxSize(),color=p.sheet,contentColor=p.ink){Column(Modifier.fillMaxSize()){
   Board("Not counted",leading={SymbolButton(R.drawable.ic_symbol_back,"Back",onClick=onClose)})
   LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=EdgePadding,end=EdgePadding,top=8.dp,bottom=24.dp+WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())){
    if(rows.isEmpty())item{EmptyNote(R.drawable.art_nospend,"Payments you choose not to count are kept here.")}
-   items(rows,key={it.id}){e->Column(Modifier.animateItem()){
-    val repeat=asking?.takeIf{it.first==e.id}?.second
-    PaperRow(e.title.ifBlank{"Untitled"},icon=categoryIcon(e.category),subtitle="${dayLabel(e.date)}. Tap to count it again",divider=repeat==null,onClick={restore(e,false)}){Text((if(e.direction=="in")"+" else "")+inr(e.amount),color=p.quiet,style=MaterialTheme.typography.titleSmall,maxLines=1)}
-    if(repeat!=null){val other=repeat.existing
-     Note(Modifier.padding(bottom=12.dp).semantics{liveRegion=LiveRegionMode.Polite}){
-      Text("This looks like ${other.title.ifBlank{"another payment"}}, ${inr(other.paid)}, ${dayLabel(other.date).let{if(it=="Today"||it=="Yesterday")it.lowercase()else it}}. "+if(repeat.blocking)"It’s the same payment, so it can’t be counted twice." else "Counting both would add it twice.",style=MaterialTheme.typography.bodyMedium)
-      if(!repeat.blocking)QuietButton("Count it anyway",Modifier.offset(x=(-12).dp),enabled=!saving){restore(e,true)}
-     }
-     HorizontalDivider(color=p.line)
-    }
-   }}
+   section("Duplicates",twins){e->originalOf(e,ui.entries)?.let{o->"Same as ${o.title.ifBlank{"another entry"}}, ${dayLabel(o.date)}"}?:dayLabel(e.date)}
+   section(if(twins.isEmpty())"" else "Everything else",rest){e->if(CARD_BILL in e.note)"Card bill, ${dayLabel(e.date)}" else dayLabel(e.date)}
+
   }
  }}
 }

@@ -165,7 +165,7 @@ private fun bankEntry(text:String,labels:Map<String,String>,payees:List<String>,
 /* Questions */
 private const val PERIOD="\\b(?:day\\s+before\\s+yesterday|today|tonight|yesterday|this\\s+week|last\\s+week|this\\s+month|last\\s+month|previous\\s+month|this\\s+year|ever|all\\s+time|overall|so\\s+far)\\b"
 private const val BIGGEST="\\b(?:biggest|largest|highest|costliest|most)\\b"
-private fun readsAsQuestion(text:String,hasMoney:Boolean):Boolean{
+internal fun readsAsQuestion(text:String,hasMoney:Boolean):Boolean{
  val t=text.trim()
  if(has("^(?:and\\s+|so\\s+|ok\\s+)?how\\s+(?:much|many|often)\\b",t))return true
  val opens=has("^(?:how|what|what's|whats|where|which|when|who|why|did|do|does|have|can|am|is|show|list|count|total|number\\s+of|(?:my\\s+)?(?:biggest|largest|highest|costliest|most\\s+expensive))\\b",t)
@@ -175,7 +175,7 @@ private fun readsAsQuestion(text:String,hasMoney:Boolean):Boolean{
 }
 private val askWords=setOf("this","that","last","previous","the","my","me","all","now","date","far","ever","everything","anything","things","stuff","it","total","today","yesterday","tonight","week","month","time","spend","pay","buy","be","have","do","make","payment","payments","expense","expenses","entry","entries","spending","average","budget","date","sure","use","what","which","day")
 /** Null when the shape cannot express the question; a confident wrong total is worse than asking again. */
-private fun question(text:String,labels:Map<String,String>,payees:List<String>,today:LocalDate):JSONObject?{
+internal fun question(text:String,labels:Map<String,String>,payees:List<String>,today:LocalDate):JSONObject?{
  val t=text.trim()
  if(has("^(?:when|who|why)\\b|\\b(?:average|avg|compared?|versus|vs|than|per|smallest|lowest|cheapest|least|which\\s+(?:category|day|week|month))\\b",t))return null
  if(has("\\b(?:last|previous|past)\\s+(?:week|year|quarter|weekend|\\d+|few|two|three|six)\\b|\\b(?:year|quarter|weekend|since|between)\\b|\\b(?:in|during|of|for|since)\\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\b",t))return null

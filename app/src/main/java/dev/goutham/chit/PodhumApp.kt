@@ -39,6 +39,7 @@ private enum class Tab(val label:String,val icon:Int){TODAY("Today",R.drawable.i
  var page by rememberSaveable{mutableStateOf("")};var focus by rememberSaveable{mutableStateOf<String?>(null)}
  // 0 is a new entry. Sheets hold IDs, so they always show the current row.
  var editing by rememberSaveable{mutableStateOf<Long?>(null)};var splitting by rememberSaveable{mutableStateOf<Long?>(null)};var splitCategory by rememberSaveable{mutableStateOf<String?>(null)}
+ var adding by rememberSaveable{mutableStateOf<String?>(null)}
  val snack=remember{SnackbarHostState()};val states=rememberSaveableStateHolder()
  val showDay:(LocalDate)->Unit={dayText=if(it==today)"" else it.toString();tab=Tab.TODAY}
 
@@ -48,13 +49,14 @@ private enum class Tab(val label:String,val icon:Int){TODAY("Today",R.drawable.i
   if(result==SnackbarResult.ActionPerformed)n.undo?.let(vm::undo)
   if(vm.notice.value===n)vm.notice.value=null
  }}
+ LaunchedEffect(request,ui.unread){if(request!=null&&ui.unread.any{it.id==request}){page="";editing=null;splitting=null;focus=request;tab=Tab.CHECK;vm.consumeReviewRequest()}}
  LaunchedEffect(request,ui.entries){ui.entries.firstOrNull{it.sourceId==request&&request!=null}?.let{e->
   page="";editing=null;splitting=null
-  if(e.status=="review"){focus=e.sourceId;tab=Tab.CHECK}else{runCatching{LocalDate.parse(e.date)}.getOrNull()?.takeIf{it<=today}?.let(showDay);vm.say("${inr(e.amount)} is already counted")}
+  if(e.status=="review"){focus=e.sourceId;tab=Tab.CHECK}else if(e.status=="excluded")editing=e.id else{runCatching{LocalDate.parse(e.date)}.getOrNull()?.takeIf{it<=today}?.let(showDay);vm.say("${inr(e.amount)} is already counted")}
   vm.consumeReviewRequest()
  }}
 
- PaperTheme(ui.theme,ui.categoryLabels){
+ PaperTheme(ui.theme,ui.accent,ui.categoryLabels,ui.categoryIcons){
   val p=LocalPaper.current
   BackHandler(page.isEmpty()&&(tab!=Tab.TODAY||day!=today)){if(tab!=Tab.TODAY)tab=Tab.TODAY else dayText=""}
   Box(Modifier.fillMaxSize().background(p.sheet)){
@@ -63,14 +65,14 @@ private enum class Tab(val label:String,val icon:Int){TODAY("Today",R.drawable.i
      if(!ui.loaded)Box(Modifier.fillMaxSize()){Board("")}
      else when(shown){
       Tab.TODAY->TodayScreen(ui,day,reading=readingLine(ui,processing),onDay=showDay,onEntry={if(it.status=="review"){focus=it.sourceId;tab=Tab.CHECK}else editing=it.id},onCheck={focus=null;tab=Tab.CHECK},onSettings={page="settings"},onMessages={page="messages"})
-      Tab.CHECK->CheckScreen(ui,vm,focus,onToday={showDay(today)},onSplit={e,c->splitCategory=c;splitting=e.id})
+      Tab.CHECK->CheckScreen(ui,vm,focus,onToday={showDay(today)},onSplit={e,c->splitCategory=c;splitting=e.id},onAdd={adding=it})
       Tab.MONTH->MonthScreen(ui,onEntry={if(it.status=="review"){focus=it.sourceId;tab=Tab.CHECK}else editing=it.id},onCheck={focus=null;tab=Tab.CHECK})
      }
     }}}
     Column(Modifier.background(p.tint)){
      HorizontalDivider(thickness=1.dp,color=p.line)
      if(tab!=Tab.CHECK)Composer(if(tab==Tab.MONTH)"Ask about your spending" else "What did you spend?",if(tab==Tab.MONTH)R.drawable.ic_symbol_spark else R.drawable.ic_symbol_add){vm.cancelDraft();page="add"}
-     Tabs(tab,ui.entries.count{it.status=="review"}){focus=null;tab=it}
+     Tabs(tab,ui.toCheck){focus=null;tab=it}
     }
    }
    AnimatedContent(page,transitionSpec={
@@ -86,8 +88,10 @@ private enum class Tab(val label:String,val icon:Int){TODAY("Today",R.drawable.i
     Snackbar(data,Modifier.padding(horizontal=12.dp),shape=RoundedCornerShape(12.dp),containerColor=p.snack,contentColor=p.onSnack,actionColor=p.snackAction)
    }
   }
+  adding?.let{id->val message=ui.unread.firstOrNull{it.id==id}
+   if(message==null)LaunchedEffect(id){adding=null}else key(id){EntrySheet(remember(id){unreadEntry(message).copy(id=0,status="posted")},ui,vm,onDismiss={adding=null},onSplit={},onOpen={editing=it.id})}}
   editing?.let{id->val entry=if(id==0L)remember(day){Entry(amount=0,title="",date=day.toString())}else ui.entries.firstOrNull{it.id==id}
-   if(entry==null){if(ui.loaded)LaunchedEffect(id){editing=null}}else key(id){EntrySheet(entry,ui,vm,onDismiss={editing=null},onSplit={editing=null;splitCategory=null;splitting=it.id})}}
+   if(entry==null){if(ui.loaded)LaunchedEffect(id){editing=null}}else key(id){EntrySheet(entry,ui,vm,onDismiss={editing=null},onSplit={editing=null;splitCategory=null;splitting=it.id},onOpen={editing=it.id})}}
   splitting?.let{id->val entry=ui.entries.firstOrNull{it.id==id}
    if(entry==null){if(ui.loaded)LaunchedEffect(id){splitting=null}}else key(id){SplitSheet(entry,ui,vm,firstCategory=splitCategory,onDismiss={splitting=null})}}
  }
@@ -95,7 +99,6 @@ private enum class Tab(val label:String,val icon:Int){TODAY("Today",R.drawable.i
 
 private fun readingLine(ui:UiState,processing:Boolean):String?=when{
  processing&&ui.pending>0->"Reading ${ui.pending} bank ${if(ui.pending==1)"message" else "messages"}"
- ui.errors>0->"${ui.errors} ${if(ui.errors==1)"message" else "messages"} couldn’t be read"
  ui.pending>0&&ui.paused->"Reading is paused, ${ui.pending} waiting"
  ui.pending>0->"${ui.pending} bank ${if(ui.pending==1)"message" else "messages"} waiting to be read"
  else->null

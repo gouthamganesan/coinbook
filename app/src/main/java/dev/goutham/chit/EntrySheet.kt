@@ -36,7 +36,7 @@ internal class SaveRepeat(val duplicate:EntryDuplicate,val again:()->Unit)
 
 /** id 0 is a new entry filled in by hand. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun EntrySheet(entry:Entry,ui:UiState,vm:ChitViewModel,onDismiss:()->Unit,onSplit:(Entry)->Unit){
+@Composable internal fun EntrySheet(entry:Entry,ui:UiState,vm:ChitViewModel,onDismiss:()->Unit,onSplit:(Entry)->Unit,onOpen:(Entry)->Unit){
  val p=LocalPaper.current;val labels=LocalCategoryLabels.current;val saving by vm.saving.collectAsStateWithLifecycle();val categoryError by vm.categoryError.collectAsStateWithLifecycle()
  val fresh=entry.id==0L;val part=entry.splitId!=null;val startAmount=if(fresh&&entry.amount==0L)"" else amountInput(entry.amount)
  var amount by rememberSaveable{mutableStateOf(startAmount)};var title by rememberSaveable{mutableStateOf(entry.title)};var category by rememberSaveable{mutableStateOf(entry.category)}
@@ -62,6 +62,11 @@ internal class SaveRepeat(val duplicate:EntryDuplicate,val again:()->Unit)
   fun join(){vm.join(entry){close(onDismiss)}}
   fun edited(){repeat=null}
 
+  val original=remember(entry,ui.entries){originalOf(entry,ui.entries)};val copies=remember(entry,ui.entries){if(fresh)emptyList() else ui.entries.filter{originalOf(it,ui.entries)?.id==entry.id}}
+  if(original!=null)LinkNote("Duplicate of ${(original.splitTitle?:original.title).ifBlank{"another payment"}}, ${inr(original.paid)}, ${dayLabel(original.date)}. Only the original can count.","See the original",!dirty&&!saving){close{onOpen(original)}}
+  else if(entry.status=="excluded"&&CARD_BILL in entry.note)LinkNote("This paid your card bill. Purchases on the card are already counted.")
+  copies.forEach{c->LinkNote("Another message about this payment was left out: ${c.title.ifBlank{"Untitled"}}, ${dayLabel(c.date)}.","See the duplicate",!dirty&&!saving){close{onOpen(c)}}}
+
   OutlinedTextField(amount,{amount=moneyChars(it);amountError=null;edited()},Modifier.fillMaxWidth().focusRequester(amountFocus),label={Text("Amount")},prefix={Text("₹")},singleLine=true,enabled=!part,isError=amountError!=null,supportingText=amountError?.let{{Text(it)}},
    textStyle=MaterialTheme.typography.titleMedium,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal,imeAction=ImeAction.Next),
    colors=OutlinedTextFieldDefaults.colors(disabledTextColor=p.ink,disabledPrefixColor=p.ink,disabledLabelColor=p.quiet,disabledBorderColor=p.line))
@@ -77,7 +82,7 @@ internal class SaveRepeat(val duplicate:EntryDuplicate,val again:()->Unit)
   Choice(listOf("out" to "Money out","in" to "Money in"),way,Modifier.padding(top=16.dp)){way=it;edited()}
   FieldButton("Date",dayLabel(date),R.drawable.ic_symbol_calendar,Modifier.padding(top=16.dp)){open="date"}
   Row(Modifier.fillMaxWidth().padding(top=12.dp),verticalAlignment=Alignment.CenterVertically){
-   FieldButton("Time",if(time.isBlank())"Not set" else clockLabel(time)?:time,null,Modifier.weight(1f)){open="time"}
+   FieldButton("Time",if(time.isBlank())entryTimeLabel(entry.copy(transactionTime=null,date=date)).let{if(it=="Time not recorded")"Not set" else it} else clockLabel(time)?:time,null,Modifier.weight(1f)){open="time"}
    if(time.isNotBlank())SymbolButton(R.drawable.ic_symbol_close,"Clear time"){time="";edited()}
   }
   Row(Modifier.fillMaxWidth().padding(top=8.dp).clickable(role=Role.Button){more=!more}.heightIn(min=48.dp).semantics{stateDescription=if(more)"Open" else "Closed"},verticalAlignment=Alignment.CenterVertically){
@@ -105,7 +110,7 @@ internal class SaveRepeat(val duplicate:EntryDuplicate,val again:()->Unit)
 
   if(open=="category")CategorySheet(category,likely,onDismiss={open="";vm.clearCategoryError()},onNew={name->vm.addCategory(name){category=it;open=""}},newError=categoryError){category=it;open=""}
   if(open=="date")DayDialog(date,{open=""}){date=it;open="";edited()}
-  if(open=="time")ClockDialog(time,{open=""}){time=it;open="";edited()}
+  if(open=="time")ClockDialog(time.ifBlank{messageClock(entry.copy(date=date)).orEmpty()},{open=""}){time=it;open="";edited()}
   if(asking.isNotEmpty())DiscardDialog({asking=""}){val join=asking=="join";asking="";if(join)join()else close(onDismiss)}
  }
 }
@@ -125,6 +130,10 @@ internal fun typedPaise(s:String):Long?=amountPaise(s)
  }
 }
 
+@Composable private fun LinkNote(text:String,action:String?=null,enabled:Boolean=true,onClick:()->Unit={})=Note(Modifier.padding(bottom=12.dp)){
+ Text(text,style=MaterialTheme.typography.bodyMedium)
+ if(action!=null)QuietButton(action,Modifier.offset(x=(-12).dp),enabled=enabled,onClick=onClick)
+}
 /** Shown in place when a save looks like something already recorded. */
 @Composable internal fun RepeatNote(repeat:SaveRepeat,modifier:Modifier=Modifier,enabled:Boolean=true){
  val e=repeat.duplicate.existing
