@@ -14,6 +14,7 @@ Prototype: `design/prototype/`. Working name **Podhum**; the name and the green 
 | Ask a question | Engine supports it, but the UI buries it | Same box answers it |
 | Clear unsure messages | Mixed into the feed, each opens an edit sheet | Check tab: one at a time, three outcomes, undo |
 | Handle a repeat | Dialog with three stacked text buttons | Shown inline while adding, or side by side in Check |
+| Split one payment in two | Not possible | From any entry, or while checking a bank message. Two amounts and categories that always add up |
 | Look back | Day, Week, Month, Year with bars and caveats | Month calendar is the chart; tap a day to open it |
 | Fix an entry | Bottom sheet | Bottom sheet, with undo for leaving out and deleting |
 
@@ -22,6 +23,15 @@ Prototype: `design/prototype/`. Working name **Podhum**; the name and the green 
 - **Removed at Goutham's request:** statement, PDF, image and spreadsheet import.
 - **Proposed cuts, not yet approved:** Week and Year insights, the diamond Add button, wallpaper, Peony and Obsidian palettes.
 - **Kept:** SMS capture, Gemini Nano with code-checked amounts, duplicate rules, custom categories, dark mode, CSV export, no internet permission.
+
+## How a split is stored
+
+- Both parts are saved as their own entries, so category totals work without special cases. The first part keeps the original row and its `source_id`; that column is unique, so the second part needs its own.
+- A shared split ID and the original total, title and category are stored too. That allows changing the split or joining it back.
+- Amounts are whole paise and must equal the original. Both parts save in one transaction.
+- Repeat checks compare the **original total**. Otherwise a later bank message for the full amount would be counted again.
+- One part can be left out of the budget, for example a friend's share. Deleting one part alone is not offered.
+- Needs schema 5: new nullable columns only, so existing entries are untouched.
 
 ## Keeping the data on the phone
 
