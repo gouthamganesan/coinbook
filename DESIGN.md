@@ -1,4 +1,4 @@
-# Podhum design
+# Coinbook design
 
 A tear-off day calendar: a black board, white paper, and one very large number per screen. Tokens live in `Theme.kt`, shared parts in `Components.kt`.
 

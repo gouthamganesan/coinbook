@@ -31,7 +31,7 @@ internal class PhoneActions(val scan:()->Unit,val export:()->Unit,val alerts:()-
 
 private enum class Tab(val label:String,val icon:Int){TODAY("Today",R.drawable.ic_symbol_today),CHECK("Check",R.drawable.ic_symbol_inbox),MONTH("Month",R.drawable.ic_symbol_calendar)}
 
-@Composable internal fun PodhumApp(vm:ChitViewModel,phone:PhoneActions){
+@Composable internal fun CoinbookApp(vm:ChitViewModel,phone:PhoneActions){
  val ui by vm.ui.collectAsStateWithLifecycle();val notice by vm.notice.collectAsStateWithLifecycle();val request by vm.reviewRequest.collectAsStateWithLifecycle()
  val processing by vm.engine.processing.collectAsStateWithLifecycle()
  var tab by rememberSaveable{mutableStateOf(Tab.TODAY)};var dayText by rememberSaveable{mutableStateOf("")}

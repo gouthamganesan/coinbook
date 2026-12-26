@@ -81,7 +81,7 @@ private fun messagesOn(ui:UiState)=ui.sms&&ui.smsPermission
     Box(Modifier.size(44.dp).then(if(on)Modifier.border(2.dp,p.ink,CircleShape)else Modifier).padding(5.dp).clip(CircleShape).background(a.swatch(p.dark)))
     Text(a.label,color=if(on)p.ink else p.quiet,style=MaterialTheme.typography.bodySmall,fontWeight=FontWeight(if(on)600 else 400),maxLines=1)
    }}}
-  Text("Podhum keeps everything on this phone. It has no internet access.",Modifier.padding(top=24.dp,bottom=8.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)
+  Text("Coinbook keeps everything on this phone. It has no internet access.",Modifier.padding(top=24.dp,bottom=8.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)
   PaperRow("Font licence",subtitle="Anek Latin, SIL Open Font License",divider=false,onClick={licence=true})
   if(version.isNotBlank())Text("Version $version",color=p.quiet,style=MaterialTheme.typography.bodySmall)
  }
@@ -122,7 +122,7 @@ private fun plainReasons(summary:String):List<String> = summary.lines().filter{i
   PaperRow("Read bank messages",Modifier.toggleable(on,role=Role.Switch){want->vm.setting("sms",if(want)"yes" else "no");if(want&&!ui.smsPermission)phone.scan()},icon=R.drawable.ic_symbol_messages,subtitle="One-time passcodes are never kept"){Switch(on,null)}
   if(ui.sms&&!ui.smsPermission){
    Note(Modifier.padding(vertical=12.dp)){
-    Text("Podhum isn’t allowed to read messages on this phone. If turning this on doesn’t ask you, allow SMS in phone settings.",style=MaterialTheme.typography.bodyMedium)
+    Text("Coinbook isn’t allowed to read messages on this phone. If turning this on doesn’t ask you, allow SMS in phone settings.",style=MaterialTheme.typography.bodyMedium)
     QuietButton("Open phone settings",Modifier.offset(x=(-12).dp)){runCatching{context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",context.packageName,null)))}}
    }
   }

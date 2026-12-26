@@ -120,7 +120,7 @@ internal fun unreadEntry(s:Sms)=Entry(id=s.id.hashCode()-(1L shl 33),amount=mone
  date=deterministicDate(s.body,java.time.Instant.ofEpochMilli(s.timestamp).atZone(java.time.ZoneId.systemDefault()).toLocalDate()),status=UNREAD,sourceId=s.id,source=s.body,sender=s.sender,occurredAt=s.timestamp)
 @Composable private fun UnreadSlip(entry:Entry,onAdd:()->Unit,onDismiss:()->Unit){
  Question("Is this a payment?")
- Text("Podhum couldn’t work this message out.",color=LocalPaper.current.quiet,style=MaterialTheme.typography.bodyMedium)
+ Text("Coinbook couldn’t work this message out.",color=LocalPaper.current.quiet,style=MaterialTheme.typography.bodyMedium)
  OriginalWords(entry,Modifier.padding(top=16.dp,bottom=20.dp))
  PrimaryButton("Add it myself",onClick=onAdd)
  QuietButton("Not a payment",Modifier.fillMaxWidth().padding(top=8.dp),onClick=onDismiss)

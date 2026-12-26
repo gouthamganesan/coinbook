@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Coinbook icon</title>
+<!-- Source of the launcher icon. ?layer=fg gives the 108dp adaptive foreground, ?shape=round or square a finished icon. scripts/render_icon.sh renders all of them. -->
+<style>
+html,body{margin:0;background:transparent}
+/* --s is one dp. The canvas is 108dp; launchers show the middle 72dp. */
+.i{--s:calc(100vw/72);position:relative;overflow:hidden;width:100vw;height:100vw;background:radial-gradient(circle at 50% 28%,#1f7a5c,#0a3f30 78%)}
+.square{border-radius:27%}.round{border-radius:50%}
+.i img{position:absolute;left:49%;top:86%;width:calc(var(--s)*102.24);transform:translate(-50%,-50%);filter:drop-shadow(0 calc(var(--s)*1.6) calc(var(--s)*1.4) rgba(0,20,12,.5)) drop-shadow(0 calc(var(--s)*4.3) calc(var(--s)*5) rgba(0,20,12,.5))}
+.i::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.14),transparent 38%,rgba(0,0,0,.10));mix-blend-mode:soft-light}
+.fg{--s:calc(100vw/108);background:none}.fg::after{display:none}.fg img{left:calc(var(--s)*53.28);top:calc(var(--s)*79.92)}
+</style>
+<div class="i"><img src="pot.png" alt=""></div>
+<script>const q=new URLSearchParams(location.search);document.querySelector('.i').classList.add(q.get('layer')||q.get('shape')||'square')</script>

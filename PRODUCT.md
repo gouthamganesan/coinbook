@@ -1,4 +1,4 @@
-# Podhum
+# Coinbook
 
 Goutham's private, on-device expense ledger for a Pixel phone. It answers "what's left for today?" and asks only when it is unsure.
 

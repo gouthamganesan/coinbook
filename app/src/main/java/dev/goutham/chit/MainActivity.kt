@@ -36,7 +36,7 @@ class MainActivity:ComponentActivity(){
  }
  private val export=registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null)lifecycleScope.launch(Dispatchers.IO){try{contentResolver.openOutputStream(uri)?.use{it.write(vm.store.csv().toByteArray())};vm.say("CSV saved")}catch(_:Exception){vm.say("Could not save CSV. Please retry.")}}}
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);enableEdgeToEdge();handleReviewIntent(intent)
-  setContent{PodhumApp(vm,PhoneActions(::scan,{export.launch("podhum-ledger.csv")},::enableMessageAlerts))}
+  setContent{CoinbookApp(vm,PhoneActions(::scan,{export.launch("coinbook-ledger.csv")},::enableMessageAlerts))}
   migrate()
   lifecycleScope.launch{repeatOnLifecycle(Lifecycle.State.RESUMED){
    launch{vm.engine.check();if(vm.store.readSetting("scan_requested")=="yes"&&checkSelfPermission(Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED)vm.scan()}

@@ -32,9 +32,9 @@ internal object SmsNotifications {
   }
   val pending=PendingIntent.getActivity(context,0,open,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   val generic=Notification.Builder(context,CHANNEL)
-   .setSmallIcon(R.drawable.chit_icon_monochrome)
+   .setSmallIcon(R.drawable.ic_notification)
    .setContentTitle("New payment")
-   .setContentText("Open Podhum to check it.")
+   .setContentText("Open Coinbook to check it.")
    .setContentIntent(pending).setAutoCancel(true)
    .setVisibility(Notification.VISIBILITY_PRIVATE)
    .setOnlyAlertOnce(true)
