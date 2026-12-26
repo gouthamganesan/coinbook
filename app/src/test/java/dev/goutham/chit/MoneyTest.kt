@@ -27,6 +27,11 @@ class MoneyTest {
   assertTrue(dayMoney(listOf(e(40000,"2026-12-10")),3_000_000,today).left<0)
   val last=dayMoney(listOf(e(10000,"2026-12-10"),e(300,"2026-12-31")),3_000_000,LocalDate.of(2026,12,31));assertEquals(1,last.days);assertEquals(1_970_000,last.left);assertEquals(last.month,last.left)
  }
+ @Test fun anOverspentMonthLeadsWithTheMonth(){
+  val h=dayHeadline(dayMoney(listOf(e(136_000,"2026-12-10"),e(182,"2026-12-26")),4_500_000,today),"December")
+  assertEquals(DayHeadline("₹91,182","over in December","₹182 spent today, 6 days to go",true),h)
+  assertEquals("left for today",dayHeadline(dayMoney(emptyList(),3_000_000,today),"December").label)
+ }
  @Test fun monthComparesTheSameNumberOfDays(){
   val rows=listOf(e(100,"2026-11-05"),e(700,"2026-11-26"),e(300,"2026-12-05"),e(50,"2026-12-26"),e(80,"2026-12-06",status="review"),e(10,"2026-12-05",cat="ride",title="shop "))
   val m=monthMoney(rows,categories,YearMonth.of(2026,12),today)

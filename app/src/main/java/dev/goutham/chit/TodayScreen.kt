@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -37,11 +38,13 @@ import kotlin.math.abs
  val rows=remember(ui.entries,day){val key=day.toString();sortEntriesByChronology(ui.entries.filter{it.date==key&&it.status!="excluded"})}
  // Large text leaves no room for a long month name between three buttons, so it is shortened, not broken.
  val month=if(LocalDensity.current.fontScale>1.4f)"d MMM" else "d MMMM"
+ // On its side, a phone has no height to spare for the week strip; swiping still changes the day.
+ val short=LocalConfiguration.current.screenHeightDp<480
  val list=rememberSaveable(day.toString(),saver=LazyListState.Saver){LazyListState()}
  Column(Modifier.fillMaxSize()){
   Board(datePattern(day,if(day.year==today.year)month else "$month yyyy"),
    leading={SymbolButton(R.drawable.ic_symbol_previous,"Previous week"){onDay(start.minusDays(1))}},
-   actions={SymbolButton(R.drawable.ic_symbol_chevron,"Next week",enabled=nextWeek<=today){onDay(nextWeek)};SymbolButton(R.drawable.ic_symbol_settings,"Settings",onClick=onSettings)}){WeekStrip(start,day,today,onDay)}
+   actions={SymbolButton(R.drawable.ic_symbol_chevron,"Next week",enabled=nextWeek<=today){onDay(nextWeek)};SymbolButton(R.drawable.ic_symbol_settings,"Settings",onClick=onSettings)}){if(!short)WeekStrip(start,day,today,onDay)}
   LazyColumn(Modifier.weight(1f).fillMaxWidth().swipeDays(day,today,onDay),state=list,contentPadding=PaddingValues(start=EdgePadding,end=EdgePadding,top=20.dp,bottom=24.dp)){
    item(key="head"){if(now)TodayHead(ui,today)else DayHead(rows,day){onDay(today)}}
    if(now)item(key="check"){CheckCall(ui.entries,onCheck)}
@@ -78,10 +81,8 @@ import kotlin.math.abs
 }
 
 @Composable private fun TodayHead(ui:UiState,today:LocalDate){
- val p=LocalPaper.current;val m=remember(ui.entries,ui.budget,today){dayMoney(ui.entries,ui.budget,today)};val name=datePattern(today,"MMMM")
- Headline(wholeInr(abs(m.left)),if(m.left<0)"over for today" else "left for today",if(m.left<0)p.red else p.green){
-  Text("${wholeInr(abs(m.month))} ${if(m.month<0)"over" else "left"} in $name, ${if(m.days==1)"last day" else "${m.days} days to go"}",Modifier.padding(top=2.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)
- }
+ val p=LocalPaper.current;val h=remember(ui.entries,ui.budget,today){dayHeadline(dayMoney(ui.entries,ui.budget,today),datePattern(today,"MMMM"))}
+ Headline(h.amount,h.label,if(h.over)p.red else p.green){Text(h.more,Modifier.padding(top=2.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)}
 }
 @Composable private fun DayHead(rows:List<Entry>,day:LocalDate,onToday:()->Unit){
  val spent=remember(rows){rows.filter{it.status=="posted"&&it.direction=="out"}.sumOf{it.amount}}
