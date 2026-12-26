@@ -39,7 +39,7 @@ The name people see can change. These must not:
 
 - Application ID `dev.goutham.chit`. A different ID installs as a separate, empty app.
 - Signing key. `dist/Chit-0.4.3-debug.apk` and this Mac's debug key have the same certificate (checked 26 Dec 2026). Back the key up.
-- Database `chit.db`, schema 5 since 0.5.0; 0.4.3 cannot open it. Add a tested migration for any change; never recreate it.
+- Database `chit.db`, schema 6 since 0.6.0. Older versions cannot open it. Add a tested migration for any change; never recreate it.
 - Entry IDs, category IDs, `sms:` source IDs and any `import:` entries. Removing the import feature must not remove its entries.
 
 Before installing: copy the database (with its `-wal` and `-shm` files) off the phone, rehearse the update on that copy, then compare entry counts and totals before and after. Update in place; never uninstall or clear data.

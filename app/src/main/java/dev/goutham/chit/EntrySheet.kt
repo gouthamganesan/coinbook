@@ -81,8 +81,8 @@ internal class SaveRepeat(val duplicate:EntryDuplicate,val again:()->Unit)
    if(time.isNotBlank())SymbolButton(R.drawable.ic_symbol_close,"Clear time"){time="";edited()}
   }
   Row(Modifier.fillMaxWidth().padding(top=8.dp).clickable(role=Role.Button){more=!more}.heightIn(min=48.dp).semantics{stateDescription=if(more)"Open" else "Closed"},verticalAlignment=Alignment.CenterVertically){
-   Text("Payment method, reference and note",Modifier.weight(1f),color=p.green,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight(600))
-   Symbol(R.drawable.ic_symbol_expand,Modifier.rotate(if(more)180f else 0f),tint=p.green)
+   Text("Payment method, reference and note",Modifier.weight(1f),color=p.accent,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight(600))
+   Symbol(R.drawable.ic_symbol_expand,Modifier.rotate(if(more)180f else 0f),tint=p.accent)
   }
   if(more){
    val next=KeyboardOptions(imeAction=ImeAction.Next)

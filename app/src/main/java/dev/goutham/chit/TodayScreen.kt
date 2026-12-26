@@ -82,12 +82,12 @@ import kotlin.math.abs
 
 @Composable private fun TodayHead(ui:UiState,today:LocalDate){
  val p=LocalPaper.current;val h=remember(ui.entries,ui.budget,today){dayHeadline(dayMoney(ui.entries,ui.budget,today),datePattern(today,"MMMM"))}
- Headline(h.amount,h.label,if(h.over)p.red else p.green){Text(h.more,Modifier.padding(top=2.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)}
+ Headline(h.amount,h.label,if(h.over)p.red else p.accent){Text(h.more,Modifier.padding(top=2.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)}
 }
 @Composable private fun DayHead(rows:List<Entry>,day:LocalDate,onToday:()->Unit){
  val spent=remember(rows){rows.filter{it.status=="posted"&&it.direction=="out"}.sumOf{it.amount}}
  Column{
-  Headline(wholeInr(spent),"spent on ${datePattern(day,"EEEE")}",LocalPaper.current.green)
+  Headline(wholeInr(spent),"spent on ${datePattern(day,"EEEE")}",LocalPaper.current.accent)
   QuietButton("Back to today",Modifier.offset(x=(-12).dp),onClick=onToday)
  }
 }

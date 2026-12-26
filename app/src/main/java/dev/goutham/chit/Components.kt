@@ -52,7 +52,7 @@ internal fun clockLabel(time:String):String?=runCatching{LocalTime.parse(time).f
  IconButton(onClick,Modifier.size(48.dp).alpha(if(enabled)1f else .35f),enabled=enabled,colors=IconButtonDefaults.iconButtonColors(contentColor=LocalContentColor.current,disabledContentColor=LocalContentColor.current)){Symbol(icon,label=label)}
 
 /** Shrinks to fit rather than wrapping or clipping. Sized in dp because it is already huge at any font scale. */
-@Composable internal fun BigAmount(text:String,modifier:Modifier=Modifier,color:Color=LocalPaper.current.green,size:Dp=104.dp){
+@Composable internal fun BigAmount(text:String,modifier:Modifier=Modifier,color:Color=LocalPaper.current.accent,size:Dp=104.dp){
  val max=with(LocalDensity.current){size.toSp()};val min=with(LocalDensity.current){28.dp.toSp()}
  BasicText(text,modifier,style=NumeralStyle.copy(color=color,lineHeight=.95.em),maxLines=1,softWrap=false,autoSize=TextAutoSize.StepBased(minFontSize=min,maxFontSize=max,stepSize=with(LocalDensity.current){1.dp.toSp()}))
 }
@@ -60,17 +60,17 @@ internal fun clockLabel(time:String):String?=runCatching{LocalTime.parse(time).f
 @Composable internal fun PrimaryButton(text:String,modifier:Modifier=Modifier,enabled:Boolean=true,busy:Boolean=false,onClick:()->Unit){
  val p=LocalPaper.current
  Button(onClick,modifier.fillMaxWidth().heightIn(min=56.dp),enabled=enabled&&!busy,shape=RoundedCornerShape(28.dp),contentPadding=PaddingValues(horizontal=20.dp,vertical=12.dp),
-  colors=ButtonDefaults.buttonColors(containerColor=p.green,contentColor=p.onGreen,disabledContainerColor=p.line,disabledContentColor=p.quiet)){
+  colors=ButtonDefaults.buttonColors(containerColor=p.accent,contentColor=p.onAccent,disabledContainerColor=p.line,disabledContentColor=p.quiet)){
   if(busy){CircularProgressIndicator(Modifier.size(20.dp),color=p.quiet,strokeWidth=2.dp);Spacer(Modifier.width(12.dp))}
   Text(text,style=MaterialTheme.typography.titleSmall,textAlign=TextAlign.Center)
  }
 }
 @Composable internal fun QuietButton(text:String,modifier:Modifier=Modifier,danger:Boolean=false,enabled:Boolean=true,onClick:()->Unit)=
- TextButton(onClick,modifier.heightIn(min=48.dp),enabled=enabled,colors=ButtonDefaults.textButtonColors(contentColor=if(danger)LocalPaper.current.red else LocalPaper.current.green)){Text(text,style=MaterialTheme.typography.labelLarge,textAlign=TextAlign.Center)}
+ TextButton(onClick,modifier.heightIn(min=48.dp),enabled=enabled,colors=ButtonDefaults.textButtonColors(contentColor=if(danger)LocalPaper.current.red else LocalPaper.current.accent)){Text(text,style=MaterialTheme.typography.labelLarge,textAlign=TextAlign.Center)}
 
 @Composable internal fun PaperChip(text:String,selected:Boolean=false,trailing:Int?=null,enabled:Boolean=true,modifier:Modifier=Modifier,onClick:()->Unit){
  val p=LocalPaper.current
- Surface(onClick=onClick,enabled=enabled,modifier=modifier.heightIn(min=48.dp).semantics{this.selected=selected},shape=RoundedCornerShape(12.dp),color=if(selected)p.green else p.sheet,contentColor=if(selected)p.onGreen else p.ink,border=BorderStroke(1.dp,if(selected)p.green else p.line)){
+ Surface(onClick=onClick,enabled=enabled,modifier=modifier.heightIn(min=48.dp).semantics{this.selected=selected},shape=RoundedCornerShape(12.dp),color=if(selected)p.accent else p.sheet,contentColor=if(selected)p.onAccent else p.ink,border=BorderStroke(1.dp,if(selected)p.accent else p.line)){
   Row(Modifier.padding(start=16.dp,end=if(trailing==null)16.dp else 10.dp),verticalAlignment=Alignment.CenterVertically){Text(text,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight(500));if(trailing!=null){Spacer(Modifier.width(4.dp));Symbol(trailing,Modifier.size(20.dp))}}
  }
 }
@@ -80,8 +80,8 @@ internal fun clockLabel(time:String):String?=runCatching{LocalTime.parse(time).f
  val p=LocalPaper.current
  Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(24.dp)).border(1.dp,p.line,RoundedCornerShape(24.dp))){
   options.forEach{(key,label)->val on=key==selected
-   Box(Modifier.weight(1f).fillMaxHeight().heightIn(min=48.dp).background(if(on)p.green else Color.Transparent).selectable(on,role=Role.RadioButton){onSelect(key)}.padding(horizontal=8.dp,vertical=8.dp),contentAlignment=Alignment.Center){
-    Text(label,color=if(on)p.onGreen else p.ink,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight(if(on)600 else 500),textAlign=TextAlign.Center)}}
+   Box(Modifier.weight(1f).fillMaxHeight().heightIn(min=48.dp).background(if(on)p.accent else Color.Transparent).selectable(on,role=Role.RadioButton){onSelect(key)}.padding(horizontal=8.dp,vertical=8.dp),contentAlignment=Alignment.Center){
+    Text(label,color=if(on)p.onAccent else p.ink,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight(if(on)600 else 500),textAlign=TextAlign.Center)}}
  }
 }
 
@@ -94,7 +94,7 @@ internal fun clockLabel(time:String):String?=runCatching{LocalTime.parse(time).f
 
 /** Single-ink artwork tinted to the theme. Decoration only, so it is silent for TalkBack. */
 @Composable internal fun InkArt(@DrawableRes art:Int,modifier:Modifier=Modifier,size:Dp=148.dp)=
- Image(painterResource(art),null,modifier.size(size),colorFilter=ColorFilter.tint(LocalPaper.current.green))
+ Image(painterResource(art),null,modifier.size(size),colorFilter=ColorFilter.tint(LocalPaper.current.accent))
 
 @Composable internal fun EmptyNote(@DrawableRes art:Int,text:String,modifier:Modifier=Modifier)=
  Column(modifier.fillMaxWidth().padding(vertical=20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){InkArt(art);Text(text,color=LocalPaper.current.quiet,style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center)}
@@ -119,12 +119,12 @@ internal fun entrySubtitle(e:Entry,labels:Map<String,String>,showDate:Boolean):S
 @Composable internal fun EntryRow(e:Entry,showDate:Boolean=false,divider:Boolean=true,onClick:()->Unit){
  val p=LocalPaper.current;val waiting=e.status!="posted"
  PaperRow(e.title.ifBlank{"Untitled"},icon=categoryIcon(e.category),subtitle=entrySubtitle(e,LocalCategoryLabels.current,showDate),divider=divider,onClick=onClick){
-  Text((if(e.direction=="in")"+" else "")+inr(e.amount),color=when{waiting->p.quiet;e.direction=="in"->p.green;else->p.ink},style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight(if(waiting)400 else 600),maxLines=1)
+  Text((if(e.direction=="in")"+" else "")+inr(e.amount),color=when{waiting->p.quiet;e.direction=="in"->p.accent;else->p.ink},style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight(if(waiting)400 else 600),maxLines=1)
  }
 }
 
 // Frames -----------------------------------------------------------------------------------------
-/** Green header band. Handles the status bar itself, so callers must not add a top inset. */
+/** Black header band. Handles the status bar itself, so callers must not add a top inset. */
 @Composable internal fun Board(title:String,leading:(@Composable ()->Unit)?=null,actions:@Composable RowScope.()->Unit={},content:@Composable ColumnScope.()->Unit={}){
  val p=LocalPaper.current
  Surface(color=p.board,contentColor=p.onBoard){Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=EdgePadding).padding(top=8.dp)){
@@ -136,7 +136,7 @@ internal fun entrySubtitle(e:Entry,labels:Map<String,String>,showDate:Boolean):S
   content()
  }}
 }
-/** Full-screen page above the tabs: green title bar with a back or close button, then a scrolling body. */
+/** Full-screen page above the tabs: black title bar with a back or close button, then a scrolling body. */
 @Composable internal fun FullPage(title:String,onClose:()->Unit,close:Boolean=false,scroll:ScrollState=rememberScrollState(),footer:(@Composable ColumnScope.()->Unit)?=null,content:@Composable ColumnScope.()->Unit){
  Surface(Modifier.fillMaxSize(),color=LocalPaper.current.sheet,contentColor=LocalPaper.current.ink){Column(Modifier.fillMaxSize().imePadding()){
   Board(title,leading={SymbolButton(if(close)R.drawable.ic_symbol_close else R.drawable.ic_symbol_back,if(close)"Close" else "Back",onClick=onClose)})
@@ -167,7 +167,7 @@ internal fun entrySubtitle(e:Entry,labels:Map<String,String>,showDate:Boolean):S
 @Composable internal fun CategorySheet(selected:String?,suggested:List<String>,onDismiss:()->Unit,onNew:((String)->Unit)?=null,newError:String="",onPick:(String)->Unit){
  val labels=LocalCategoryLabels.current;val p=LocalPaper.current;var naming by remember{mutableStateOf(false)};var name by remember{mutableStateOf("")}
  PaperSheet("Choose a category",onDismiss,scrolls=false){close->
-  @Composable fun row(id:String)=PaperRow(labels[id]?:"Other",Modifier.semantics{this.selected=id==selected;role=Role.RadioButton},icon=categoryIcon(id),onClick={close{onPick(id)}}){if(id==selected)Symbol(R.drawable.ic_symbol_check,label="Selected",tint=p.green)}
+  @Composable fun row(id:String)=PaperRow(labels[id]?:"Other",Modifier.semantics{this.selected=id==selected;role=Role.RadioButton},icon=categoryIcon(id),onClick={close{onPick(id)}}){if(id==selected)Symbol(R.drawable.ic_symbol_check,label="Selected",tint=p.accent)}
   LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false)){
    val first=suggested.filter{it in labels}
    if(first.isNotEmpty()){item{Text("Most likely",color=p.quiet,style=MaterialTheme.typography.labelMedium)};items(first){row(it)};item{Text("All categories",Modifier.padding(top=20.dp),color=p.quiet,style=MaterialTheme.typography.labelMedium)}}

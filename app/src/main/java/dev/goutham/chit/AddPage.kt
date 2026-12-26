@@ -183,10 +183,10 @@ private fun lowerDay(day:String)=dayLabel(day).let{if(it=="Today"||it=="Yesterda
  val p=LocalPaper.current;val source=remember{MutableInteractionSource()};val focused by source.collectIsFocusedAsState()
  // A pasted message would otherwise push its drafts far off the screen.
  val long=value.text.length>90;val style=MaterialTheme.typography.headlineMedium.copy(fontSize=if(long)20.sp else 30.sp,lineHeight=if(long)26.sp else 36.sp,color=p.ink)
- val rule=if(focused)p.green else p.line
+ val rule=if(focused)p.accent else p.line
  BasicTextField(value,onChange,modifier.fillMaxWidth().semantics{contentDescription="What did you spend?"}.drawBehind{
   drawLine(rule,Offset(0f,size.height),Offset(size.width,size.height),3.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(),6.dp.toPx())))
- },readOnly=!enabled,textStyle=style,cursorBrush=SolidColor(p.green),interactionSource=source,
+ },readOnly=!enabled,textStyle=style,cursorBrush=SolidColor(p.accent),interactionSource=source,
   keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.None,imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={onDone()})){inner->
   Box(Modifier.fillMaxWidth().heightIn(min=84.dp).padding(vertical=12.dp)){
    if(value.text.isEmpty())Text("What did you spend?",Modifier.clearAndSetSemantics{},color=p.quiet,style=style.copy(fontWeight=FontWeight(400),color=p.quiet))
@@ -239,22 +239,22 @@ private fun lowerDay(day:String)=dayLabel(day).let{if(it=="Today"||it=="Yesterda
 }
 
 @Composable private fun Modifier.underline(source:MutableInteractionSource,resting:Color):Modifier{
- val focused by source.collectIsFocusedAsState();val color=if(focused)LocalPaper.current.green else resting
+ val focused by source.collectIsFocusedAsState();val color=if(focused)LocalPaper.current.accent else resting
  return drawBehind{val w=(if(focused)2.dp else 1.dp).toPx();drawLine(color,Offset(0f,size.height-w/2),Offset(size.width,size.height-w/2),w)}
 }
 /** Sized in dp like the other big numbers, and smaller for long amounts so every digit shows. */
 @Composable private fun AmountField(value:String,enabled:Boolean,modifier:Modifier,onChange:(String)->Unit){
  val p=LocalPaper.current;val source=remember{MutableInteractionSource()}
- val size=with(LocalDensity.current){(when{value.length<=7->52.dp;value.length<=10->40.dp;else->30.dp}).toSp()};val style=NumeralStyle.copy(color=p.green,fontSize=size)
+ val size=with(LocalDensity.current){(when{value.length<=7->52.dp;value.length<=10->40.dp;else->30.dp}).toSp()};val style=NumeralStyle.copy(color=p.accent,fontSize=size)
  Row(modifier.heightIn(min=56.dp).underline(source,Color.Transparent),verticalAlignment=Alignment.CenterVertically){
   Text("₹",Modifier.clearAndSetSemantics{},style=style)
-  BasicTextField(value,{next->onChange(next.filter{it.isDigit()||it=='.'||it==','}.take(16))},Modifier.width(IntrinsicSize.Max).widthIn(min=32.dp).semantics{contentDescription="Amount in rupees"},readOnly=!enabled,singleLine=true,textStyle=style,cursorBrush=SolidColor(p.green),interactionSource=source,
+  BasicTextField(value,{next->onChange(next.filter{it.isDigit()||it=='.'||it==','}.take(16))},Modifier.width(IntrinsicSize.Max).widthIn(min=32.dp).semantics{contentDescription="Amount in rupees"},readOnly=!enabled,singleLine=true,textStyle=style,cursorBrush=SolidColor(p.accent),interactionSource=source,
    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal,imeAction=ImeAction.Done))
  }
 }
 @Composable private fun NameField(value:String,enabled:Boolean,modifier:Modifier,onChange:(String)->Unit){
  val p=LocalPaper.current;val source=remember{MutableInteractionSource()};val style=MaterialTheme.typography.titleMedium.copy(color=p.ink)
- BasicTextField(value,{onChange(it.replace('\n',' ').take(100))},modifier.underline(source,p.line).semantics{contentDescription="Paid to or from"},readOnly=!enabled,textStyle=style,cursorBrush=SolidColor(p.green),interactionSource=source,
+ BasicTextField(value,{onChange(it.replace('\n',' ').take(100))},modifier.underline(source,p.line).semantics{contentDescription="Paid to or from"},readOnly=!enabled,textStyle=style,cursorBrush=SolidColor(p.accent),interactionSource=source,
   keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Words,imeAction=ImeAction.Done)){inner->
   Box(Modifier.heightIn(min=56.dp).padding(vertical=8.dp),contentAlignment=Alignment.CenterStart){if(value.isEmpty())Text("Name",Modifier.clearAndSetSemantics{},color=p.quiet,style=style.copy(color=p.quiet,fontWeight=FontWeight(400)));inner()}
  }

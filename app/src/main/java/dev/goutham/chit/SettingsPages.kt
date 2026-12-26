@@ -151,7 +151,7 @@ private fun plainReasons(summary:String):List<String> = summary.lines().filter{i
 
   SectionTitle("Reading")
   Text(reader.text,Modifier.padding(vertical=8.dp).semantics{liveRegion=LiveRegionMode.Polite},color=p.quiet,style=MaterialTheme.typography.bodyMedium)
-  if(reader.working)LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical=8.dp),color=p.green,trackColor=p.tint)
+  if(reader.working)LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical=8.dp),color=p.accent,trackColor=p.tint)
   // Runs with the view model, so leaving this page doesn't stop a download.
   if(reader.action.isNotEmpty())QuietButton(reader.action,Modifier.offset(x=(-12).dp)){vm.viewModelScope.launch{if(reader.action=="Download")vm.engine.download()else vm.engine.check()}}
 

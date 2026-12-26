@@ -97,18 +97,18 @@ import kotlinx.coroutines.flow.first
 /** Condensed numerals that get smaller as the amount gets longer, so every digit stays in view. */
 @Composable private fun AmountField(which:String,value:String,focus:FocusRequester,modifier:Modifier,onChange:(String)->Unit){
  val p=LocalPaper.current;var active by remember{mutableStateOf(false)}
- BoxWithConstraints(modifier.heightIn(min=60.dp).drawBehind{if(active)drawRect(p.green,Offset(0f,size.height-3.dp.toPx()),Size(size.width,3.dp.toPx()))},contentAlignment=Alignment.CenterStart){
+ BoxWithConstraints(modifier.heightIn(min=60.dp).drawBehind{if(active)drawRect(p.accent,Offset(0f,size.height-3.dp.toPx()),Size(size.width,3.dp.toPx()))},contentAlignment=Alignment.CenterStart){
   val size=(maxWidth/((value.length+1)*.52f)).coerceIn(18.dp,52.dp)
-  val style=NumeralStyle.copy(color=p.green,fontSize=with(LocalDensity.current){size.toSp()},lineHeight=1.1.em)
+  val style=NumeralStyle.copy(color=p.accent,fontSize=with(LocalDensity.current){size.toSp()},lineHeight=1.1.em)
   Row(verticalAlignment=Alignment.CenterVertically){
    Text("₹",style=style)
-   BasicTextField(value,{onChange(moneyChars(it))},Modifier.weight(1f).heightIn(min=60.dp).focusRequester(focus).onFocusChanged{active=it.isFocused}.semantics{contentDescription="Amount, ${which.lowercase()}"},textStyle=style,singleLine=true,cursorBrush=SolidColor(p.green),
+   BasicTextField(value,{onChange(moneyChars(it))},Modifier.weight(1f).heightIn(min=60.dp).focusRequester(focus).onFocusChanged{active=it.isFocused}.semantics{contentDescription="Amount, ${which.lowercase()}"},textStyle=style,singleLine=true,cursorBrush=SolidColor(p.accent),
     keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal,imeAction=ImeAction.Next)){field->Box(contentAlignment=Alignment.CenterStart){if(value.isEmpty())Text("0",style=style.copy(color=p.quiet.copy(alpha=.6f)));field()}}
   }
  }
 }
 @Composable private fun NameField(which:String,value:String,modifier:Modifier,onChange:(String)->Unit){
  val p=LocalPaper.current;var active by remember{mutableStateOf(false)}
- BasicTextField(value,onChange,modifier.heightIn(min=60.dp).drawBehind{val h=(if(active)3 else 1).dp.toPx();drawRect(if(active)p.green else p.line,Offset(0f,size.height-h),Size(size.width,h))}.onFocusChanged{active=it.isFocused}.semantics{contentDescription="Name, ${which.lowercase()}"},
-  textStyle=MaterialTheme.typography.titleMedium.copy(color=p.ink),cursorBrush=SolidColor(p.green),keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Sentences,imeAction=ImeAction.Done)){field->Box(Modifier.padding(vertical=8.dp),contentAlignment=Alignment.CenterStart){field()}}
+ BasicTextField(value,onChange,modifier.heightIn(min=60.dp).drawBehind{val h=(if(active)3 else 1).dp.toPx();drawRect(if(active)p.accent else p.line,Offset(0f,size.height-h),Size(size.width,h))}.onFocusChanged{active=it.isFocused}.semantics{contentDescription="Name, ${which.lowercase()}"},
+  textStyle=MaterialTheme.typography.titleMedium.copy(color=p.ink),cursorBrush=SolidColor(p.accent),keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Sentences,imeAction=ImeAction.Done)){field->Box(Modifier.padding(vertical=8.dp),contentAlignment=Alignment.CenterStart){field()}}
 }

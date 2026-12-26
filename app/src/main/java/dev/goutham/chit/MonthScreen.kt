@@ -59,7 +59,7 @@ import kotlin.math.abs
     if(rows.isEmpty())item(key="day:none"){Text("Nothing recorded.",side.padding(bottom=12.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)}
     else items(rows,key={"day:${it.id}"}){e->Box(side){EntryRow(e,divider=e!==rows.last()){onEntry(e)}}}
    }
-   item(key="compare"){Text(buildAnnotatedString{comparison(m,month==current)?.let{withStyle(SpanStyle(color=p.ink,fontWeight=FontWeight(600))){append(it)};append(" ")};append("Stronger colour means more spent.")},side.padding(top=12.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)}
+   item(key="compare"){Text(buildAnnotatedString{comparison(m,month==current)?.let{withStyle(SpanStyle(color=p.ink,fontWeight=FontWeight(600))){append(it)};append(" ")};append("Stronger shade means more spent.")},side.padding(top=12.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)}
    if(m.waiting>0)item(key="waiting"){StatusRow(if(m.waiting==1)"1 in this month isn’t counted yet" else "${m.waiting} in this month aren’t counted yet",R.drawable.ic_symbol_inbox,side.padding(top=8.dp),onCheck)}
    if(groups.isEmpty())item(key="empty"){EmptyNote(R.drawable.art_month,"Nothing spent this month.",side)}
    else{
@@ -119,6 +119,6 @@ private fun comparison(m:MonthMoney,current:Boolean):String?{
    Text(g.label,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
    Text(wholeInr(g.amount),style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight(600))
   }
-  Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.tint)){Box(Modifier.fillMaxWidth(share.coerceIn(0f,1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(p.green))}
+  Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.tint)){Box(Modifier.fillMaxWidth(share.coerceIn(0f,1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(p.accent))}
  }
 }

@@ -107,7 +107,7 @@ private object SlipShape:Shape{
  val p=LocalPaper.current;val h=remember(ui.entries,ui.budget){dayHeadline(dayMoney(ui.entries,ui.budget),datePattern(java.time.LocalDate.now(),"MMMM"))}
  Question(if(any)"All checked" else "Nothing to check")
  InkArt(R.drawable.art_checked,Modifier.align(Alignment.CenterHorizontally).padding(bottom=8.dp))
- BigAmount(h.amount,color=if(h.over)p.red else p.green,size=76.dp)
+ BigAmount(h.amount,color=if(h.over)p.red else p.accent,size=76.dp)
  Text(h.label,Modifier.padding(top=4.dp),style=MaterialTheme.typography.titleMedium)
  Text("New bank messages that need you will show up here.",Modifier.padding(top=2.dp,bottom=20.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)
  PrimaryButton("Back to today",Modifier.padding(bottom=8.dp),onClick=onToday)

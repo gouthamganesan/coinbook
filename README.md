@@ -11,7 +11,7 @@ JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradle
 adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Never uninstall or clear data to update. Read [keeping the data](docs/redesign/workflows.md#keeping-the-data-on-the-phone) first: from 0.5.0 the database is schema 5, which 0.4.3 cannot open.
+Never uninstall or clear data to update. Read [keeping the data](docs/redesign/workflows.md#keeping-the-data-on-the-phone) first: the database is schema 6 since 0.6.0, and older versions cannot open it.
 
 ## Screens
 

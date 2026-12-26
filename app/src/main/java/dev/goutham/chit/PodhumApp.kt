@@ -97,7 +97,7 @@ private fun readingLine(ui:UiState,processing:Boolean):String?=when{
 }
 
 @Composable private fun Composer(text:String,onClick:()->Unit){val p=LocalPaper.current
- Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp).heightIn(min=56.dp),shape=RoundedCornerShape(28.dp),color=p.green,contentColor=p.onGreen){
+ Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp).heightIn(min=56.dp),shape=RoundedCornerShape(28.dp),color=p.accent,contentColor=p.onAccent){
   Row(Modifier.padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){Symbol(R.drawable.ic_symbol_edit);Text(text,style=MaterialTheme.typography.bodyLarge)}
  }
 }
@@ -105,7 +105,7 @@ private fun readingLine(ui:UiState,processing:Boolean):String?=when{
  Row(Modifier.fillMaxWidth().background(p.tint).navigationBarsPadding().padding(8.dp)){Tab.entries.forEach{t->val on=t==selected;val n=if(t==Tab.CHECK)waiting else 0
   Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).selectable(on,role=Role.Tab){onSelect(t)}.semantics(mergeDescendants=true){if(n>0)contentDescription="Check, $n waiting"}.heightIn(min=60.dp).padding(top=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
    Box{
-    Box(Modifier.size(60.dp,32.dp).clip(RoundedCornerShape(16.dp)).background(if(on)p.green else p.tint),contentAlignment=Alignment.Center){Symbol(t.icon,tint=if(on)p.onGreen else p.quiet)}
+    Box(Modifier.size(60.dp,32.dp).clip(RoundedCornerShape(16.dp)).background(if(on)p.accent else p.tint),contentAlignment=Alignment.Center){Symbol(t.icon,tint=if(on)p.onAccent else p.quiet)}
     if(n>0)Box(Modifier.align(Alignment.TopStart).offset(x=34.dp,y=(-3).dp)){CountBadge(n)}
    }
    Text(t.label,Modifier.padding(top=2.dp),color=if(on)p.ink else p.quiet,style=MaterialTheme.typography.bodySmall,fontWeight=FontWeight(if(on)600 else 400))
