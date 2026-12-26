@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
@@ -154,7 +155,8 @@ internal fun entrySubtitle(e:Entry,labels:Map<String,String>,showDate:Boolean):S
  val state=rememberModalBottomSheetState(skipPartiallyExpanded=true,confirmValueChange={it!=SheetValue.Hidden||leaving||allowed()})
  val close:(()->Unit)->Unit={then->if(!leaving){leaving=true;scope.launch{state.hide();then()}}}
  ModalBottomSheet(onDismissRequest={if(leaving||allowed())onDismiss()},sheetState=state,containerColor=p.sheet,contentColor=p.ink,shape=RoundedCornerShape(topStart=24.dp,topEnd=24.dp),dragHandle={BottomSheetDefaults.DragHandle(color=p.line)}){
-  Column(Modifier.fillMaxWidth().then(if(scrolls)Modifier.verticalScroll(rememberScrollState())else Modifier).padding(horizontal=20.dp).padding(bottom=20.dp)){
+  // Leaves the board showing above, so a sheet never slides under the clock.
+  Column(Modifier.fillMaxWidth().heightIn(max=(LocalConfiguration.current.screenHeightDp*.84f).dp).then(if(scrolls)Modifier.verticalScroll(rememberScrollState())else Modifier).padding(horizontal=20.dp).padding(bottom=20.dp)){
    Text(title,Modifier.padding(bottom=12.dp).semantics{heading()},style=MaterialTheme.typography.titleLarge)
    content(close)
   }

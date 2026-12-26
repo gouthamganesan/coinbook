@@ -41,7 +41,7 @@ class ChitViewModel(app:Application,private val savedState:SavedStateHandle):And
  internal fun say(text:String,undo:LedgerUndo?=null){notice.value=Notice(text,undo)}
  private suspend fun refresh(){
   val app=getApplication<Application>();fun granted(p:String)=app.checkSelfPermission(p)==android.content.pm.PackageManager.PERMISSION_GRANTED
-  ui.value=withContext(Dispatchers.IO){UiState(store.entries(),store.readSetting("budget","3000000").toLongOrNull()?:3000000,store.readSetting("theme","system"),store.count("all"),store.count("pending"),store.count("ignored"),store.count("error"),store.count("done"),store.readSetting("paused")=="yes",store.readSetting("sms","yes")=="yes",store.errorSummary(),granted(android.Manifest.permission.READ_SMS)&&granted(android.Manifest.permission.RECEIVE_SMS),store.categoryMap(),true)}
+  ui.value=withContext(Dispatchers.IO){UiState(store.entries().map(Entry::withPayee),store.readSetting("budget","3000000").toLongOrNull()?:3000000,store.readSetting("theme","system"),store.count("all"),store.count("pending"),store.count("ignored"),store.count("error"),store.count("done"),store.readSetting("paused")=="yes",store.readSetting("sms","yes")=="yes",store.errorSummary(),granted(android.Manifest.permission.READ_SMS)&&granted(android.Manifest.permission.RECEIVE_SMS),store.categoryMap(),true)}
   val request=reviewRequest.value
   if(request!=null&&ui.value.entries.none{it.sourceId==request}){
    val state=withContext(Dispatchers.IO){store.readableDatabase.rawQuery("SELECT state FROM messages WHERE id=?",arrayOf(request)).use{if(it.moveToFirst())it.getString(0)else null}}

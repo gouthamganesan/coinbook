@@ -80,8 +80,6 @@ private const val TEAR=420
      Slip{if(shown==null)AllChecked(ui,any,onToday)else CheckSlip(shown,ui,vm,ready,onSplit)}
     }
    }
-   // Room to scroll the last button clear of the Undo bar.
-   Spacer(Modifier.height(72.dp))
   }
   Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(p.board))
  }
@@ -106,11 +104,11 @@ private object SlipShape:Shape{
 @Composable private fun Question(text:String)=Text(text,Modifier.padding(bottom=12.dp).semantics{heading();liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.headlineSmall)
 
 @Composable private fun ColumnScope.AllChecked(ui:UiState,any:Boolean,onToday:()->Unit){
- val p=LocalPaper.current;val m=remember(ui.entries,ui.budget){dayMoney(ui.entries,ui.budget)}
+ val p=LocalPaper.current;val h=remember(ui.entries,ui.budget){dayHeadline(dayMoney(ui.entries,ui.budget),datePattern(java.time.LocalDate.now(),"MMMM"))}
  Question(if(any)"All checked" else "Nothing to check")
  InkArt(R.drawable.art_checked,Modifier.align(Alignment.CenterHorizontally).padding(bottom=8.dp))
- BigAmount(wholeInr(abs(m.left)),color=if(m.left<0)p.red else p.green,size=76.dp)
- Text(if(m.left<0)"over for today" else "left for today",Modifier.padding(top=4.dp),style=MaterialTheme.typography.titleMedium)
+ BigAmount(h.amount,color=if(h.over)p.red else p.green,size=76.dp)
+ Text(h.label,Modifier.padding(top=4.dp),style=MaterialTheme.typography.titleMedium)
  Text("New bank messages that need you will show up here.",Modifier.padding(top=2.dp,bottom=20.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)
  PrimaryButton("Back to today",Modifier.padding(bottom=8.dp),onClick=onToday)
 }
@@ -190,7 +188,7 @@ internal fun recordedBy(e:Entry):String=when{e.sourceId.isNullOrBlank()->"You ty
 /** The message or sentence an entry came from, with its amount picked out. Nothing when there is none. */
 @Composable internal fun OriginalWords(e:Entry,modifier:Modifier=Modifier){
  if(e.source.isBlank())return
- val text=remember(e.source,e.paid){buildAnnotatedString{append(e.source)
+ val text=remember(e.source,e.paid){buildAnnotatedString{append(e.source.trimEnd())
   moneyEvidence(e.source,typed=e.sourceId.isNullOrBlank()).firstOrNull{it.paise==e.paid}?.let{addStyle(SpanStyle(fontWeight=FontWeight(700),textDecoration=TextDecoration.Underline),it.offset,it.offset+it.text.length)}}}
  Note(modifier){
   Text(when{e.sourceId.isNullOrBlank()->"You typed";e.sender.isNotBlank()->"Message from ${e.sender}";else->"Original message"},color=LocalPaper.current.quiet,style=MaterialTheme.typography.bodySmall)

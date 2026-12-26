@@ -205,7 +205,7 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,5) {
   val labels=categoryMap()
   fun quote(s:String)="\""+s.replace("\"","\"\"")+"\""
   fun money(paise:Long)=paise.toBigDecimal().movePointLeft(2).toPlainString()
-  return "date,title,category,type,amount,status,source,time,payment_method,transaction_reference,details,split_of\n"+entries().joinToString("\n"){e->listOf(e.date,e.title,labels[e.category]?:e.category,e.direction,money(e.amount),e.status,when{e.sourceId?.startsWith("sms:")==true->"SMS";e.sourceId?.startsWith("import:")==true->"import";e.sourceId?.startsWith("legacy:")==true->"legacy";else->"typed"},e.transactionTime.orEmpty(),e.paymentMethod,e.transactionRef,e.details,e.splitTotal?.let(::money).orEmpty()).joinToString(",",transform=::quote)}
+  return "date,title,category,type,amount,status,source,time,payment_method,transaction_reference,details,split_of\n"+entries().map(Entry::withPayee).joinToString("\n"){e->listOf(e.date,e.title,labels[e.category]?:e.category,e.direction,money(e.amount),e.status,when{e.sourceId?.startsWith("sms:")==true->"SMS";e.sourceId?.startsWith("import:")==true->"import";e.sourceId?.startsWith("legacy:")==true->"legacy";else->"typed"},e.transactionTime.orEmpty(),e.paymentMethod,e.transactionRef,e.details,e.splitTotal?.let(::money).orEmpty()).joinToString(",",transform=::quote)}
  }
  fun migrate(raw:String){
   val root=JSONObject(raw);val ledger=root.optString("ledger").takeIf{it!="null" && it.isNotBlank()}?.let{JSONObject(it)}

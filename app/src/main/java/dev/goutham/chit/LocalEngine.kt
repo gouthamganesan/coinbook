@@ -43,7 +43,7 @@ Quoted SMS: ${JSONObject.quote(s.body.take(5000))}""")
   val kind=data.optString("kind").lowercase().replace("-","_")
   val responseKind=smsResponseKind(kind)
   if(responseKind=="ignore") {
-   if(isFinancialSms(s.body)&&usable.size==1)return Entry(amount=usable.single().paise,title="Uncertain transaction",date=deterministicDate(s.body,Instant.ofEpochMilli(s.timestamp).atZone(ZoneId.systemDefault()).toLocalDate()),status="review",occurredAt=s.timestamp,sourceId=s.id,source=s.body,sender=s.sender,note="Nano could not determine what this was. Confirm amount and direction.")
+   if(isFinancialSms(s.body)&&usable.size==1)return Entry(amount=usable.single().paise,title="Uncertain transaction",date=deterministicDate(s.body,Instant.ofEpochMilli(s.timestamp).atZone(ZoneId.systemDefault()).toLocalDate()),status="review",occurredAt=s.timestamp,sourceId=s.id,source=s.body,sender=s.sender,note="Nano could not determine what this was. Confirm amount and direction.").withPayee()
    return null
   }
   if(responseKind=="unknown"){
@@ -56,7 +56,7 @@ Quoted SMS: ${JSONObject.quote(s.body.take(5000))}""")
   val resolvedDate=resolveEntryDate(s.body,data.optString("date"),data.optString("dateText"),data.optInt("dateIndex",-1),referenceDate)
   val review=resolvedDate.needsReview||responseKind=="review"||data.optBoolean("review",true)||category in listOf("people","other")||Regex("(?i)withdraw|self.transfer|credit.card.*payment|payment.*credit.card|NEFT|IMPS").containsMatchIn(s.body)
   val fallback=Instant.ofEpochMilli(s.timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
-  return Entry(amount=amount.paise,title=data.optString("title").take(100).ifBlank{"Transaction"},category=category,direction=direction,date=resolvedDate.date,status=if(review)"review" else "posted",occurredAt=s.timestamp,sourceId=s.id,source=s.body,sender=s.sender,note="${amount.text} from SMS · ${resolvedDate.note}",transactionTime=validatedTransactionTime(s.body,data.optString("time"),data.optString("timeText")),paymentMethod=validatedPaymentMethod(s.body,data.optString("paymentMethod")),transactionRef=validatedTransactionReference(s.body,data.optString("transactionRef")),details=validatedDetails(s.body,data.optString("details")))
+  return Entry(amount=amount.paise,title=data.optString("title").take(100).ifBlank{"Transaction"},category=category,direction=direction,date=resolvedDate.date,status=if(review)"review" else "posted",occurredAt=s.timestamp,sourceId=s.id,source=s.body,sender=s.sender,note="${amount.text} from SMS · ${resolvedDate.note}",transactionTime=validatedTransactionTime(s.body,data.optString("time"),data.optString("timeText")),paymentMethod=validatedPaymentMethod(s.body,data.optString("paymentMethod")),transactionRef=validatedTransactionReference(s.body,data.optString("transactionRef")),details=validatedDetails(s.body,data.optString("details"))).withPayee()
  }
  private var restUntil=0L
  private fun rest(){restUntil=android.os.SystemClock.elapsedRealtime()+30_000}
