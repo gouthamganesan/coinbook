@@ -44,7 +44,7 @@ Expense apps usually ask for one of two things: your patience, to type in every 
 
 ## How it works
 
-<img src="docs/how-it-works.png" alt="Three steps. A bank message arrives, or you type a sentence. Your phone reads it and double-checks the amount. If it is sure, the payment is counted in your ledger; if not, it asks you. Code adds up the totals, never the AI." width="100%">
+<img src="docs/how-it-works.png" alt="Flowchart. Bank SMS: passcodes are dropped, then known wording is read by regex and anything else by Gemini Nano. If the date and category are sure it goes to the ledger; if not, it waits in the Check tab for you. Typed sentences are read by Gemini Nano, or plain rules, and you review them before saving. The ledger is SQLite on the phone, and code adds up every total." width="100%">
 
 **The model reads; it never does the maths.** Gemini Nano handles wording. Code does every sum, and an amount is accepted only if it appears in the message or sentence it came from.
 
