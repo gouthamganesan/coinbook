@@ -1,1 +1,0 @@
-All fixtures are synthetic. Expected: 3 rows, INR 300 expenses, INR 1000 income. Dates Nov 3/4/5 2026. Password PDF: chit-test-password. The PNG is OCR; PDF has native text; XLSX uses real date cell styles. Do not save duplicate fixture imports to the real ledger.

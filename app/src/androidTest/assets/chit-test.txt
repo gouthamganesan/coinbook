@@ -1,5 +1,0 @@
-SYNTHETIC TEST STATEMENT
-Date	Description	Debit INR	Credit INR	Balance INR
-2026-11-03	Codex Test Employer salary		1000.00	1000.00
-2026-11-04	Codex Test Store coffee	100.00		900.00
-2026-11-05	Codex Test Store groceries	200.00		700.00
