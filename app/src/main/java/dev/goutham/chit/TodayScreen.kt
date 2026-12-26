@@ -1,6 +1,12 @@
 package dev.goutham.chit
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -19,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -27,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
@@ -34,25 +42,37 @@ import java.time.LocalDate
 import kotlin.math.abs
 
 @Composable internal fun TodayScreen(ui:UiState,day:LocalDate,reading:String?,onDay:(LocalDate)->Unit,onEntry:(Entry)->Unit,onCheck:()->Unit,onSettings:()->Unit,onMessages:()->Unit){
- val today=LocalDate.now();val now=day==today;val start=day.minusDays(day.dayOfWeek.value-1L);val nextWeek=start.plusDays(7)
- val rows=remember(ui.entries,day){val key=day.toString();sortEntriesByChronology(ui.entries.filter{it.date==key&&it.status!="excluded"})}
+ val today=LocalDate.now();val start=day.minusDays(day.dayOfWeek.value-1L);val nextWeek=start.plusDays(7)
  // Large text leaves no room for a long month name between three buttons, so it is shortened, not broken.
  val month=if(LocalDensity.current.fontScale>1.4f)"d MMM" else "d MMMM"
  // On its side, a phone has no height to spare for the week strip; swiping still changes the day.
  val short=LocalConfiguration.current.screenHeightDp<480
- val list=rememberSaveable(day.toString(),saver=LazyListState.Saver){LazyListState()}
  Column(Modifier.fillMaxSize()){
   Board(datePattern(day,if(day.year==today.year)month else "$month yyyy"),
    leading={SymbolButton(R.drawable.ic_symbol_previous,"Previous week"){onDay(start.minusDays(1))}},
-   actions={SymbolButton(R.drawable.ic_symbol_chevron,"Next week",enabled=nextWeek<=today){onDay(nextWeek)};SymbolButton(R.drawable.ic_symbol_settings,"Settings",onClick=onSettings)}){if(!short)WeekStrip(start,day,today,onDay)}
-  LazyColumn(Modifier.weight(1f).fillMaxWidth().swipeDays(day,today,onDay),state=list,contentPadding=PaddingValues(start=EdgePadding,end=EdgePadding,top=20.dp,bottom=24.dp)){
-   item(key="head"){if(now)TodayHead(ui,today)else DayHead(rows,day){onDay(today)}}
-   if(now)item(key="check"){CheckCall(ui.entries,onCheck)}
-   if(reading!=null)item(key="reading"){StatusRow(reading,R.drawable.ic_symbol_messages,Modifier.padding(top=8.dp),onMessages)}
-   item(key="title"){SectionTitle(if(now)"Spent today" else "That day")}
-   if(rows.isEmpty())item(key="empty"){EmptyNote(R.drawable.art_day,if(now)"Nothing yet. Type your first one below." else "Nothing recorded.")}
-   else items(rows,key={it.id}){e->EntryRow(e,divider=e!==rows.last()){onEntry(e)}}
-  }
+   actions={SymbolButton(R.drawable.ic_symbol_chevron,"Next week",enabled=nextWeek<=today){onDay(nextWeek)};SymbolButton(R.drawable.ic_symbol_settings,"Settings",onClick=onSettings)}){if(!short)AnimatedContent(start,transitionSpec={slideTo(targetState>initialState)},label="Week"){WeekStrip(it,day,today,onDay)}}
+  // The swipe sits outside the moving page, so a second swipe works before the first has settled.
+  AnimatedContent(day,Modifier.weight(1f).fillMaxWidth().clipToBounds().swipeDays(day,today,onDay),transitionSpec={slideTo(targetState>initialState)},label="Day"){DayPage(ui,it,today,reading,onDay,onEntry,onCheck,onMessages)}
+ }
+}
+
+/** Days sit side by side in time: a later one comes in from the right, an earlier one from the left. */
+private fun slideTo(later:Boolean):ContentTransform{
+ val move=tween<IntOffset>(280,easing=FastOutSlowInEasing);val side=if(later)1 else -1
+ return ContentTransform(slideInHorizontally(move){it*side},slideOutHorizontally(move){-it*side},sizeTransform=null)
+}
+
+@Composable private fun DayPage(ui:UiState,day:LocalDate,today:LocalDate,reading:String?,onDay:(LocalDate)->Unit,onEntry:(Entry)->Unit,onCheck:()->Unit,onMessages:()->Unit){
+ val now=day==today
+ val rows=remember(ui.entries,day){val key=day.toString();sortEntriesByChronology(ui.entries.filter{it.date==key&&it.status!="excluded"})}
+ val list=rememberSaveable(day.toString(),saver=LazyListState.Saver){LazyListState()}
+ LazyColumn(Modifier.fillMaxSize(),state=list,contentPadding=PaddingValues(start=EdgePadding,end=EdgePadding,top=20.dp,bottom=24.dp)){
+  item(key="head"){if(now)TodayHead(ui,today)else DayHead(rows,day){onDay(today)}}
+  if(now)item(key="check"){CheckCall(ui.entries,onCheck)}
+  if(reading!=null)item(key="reading"){StatusRow(reading,R.drawable.ic_symbol_messages,Modifier.padding(top=8.dp),onMessages)}
+  item(key="title"){SectionTitle(if(now)"Spent today" else "That day")}
+  if(rows.isEmpty())item(key="empty"){EmptyNote(R.drawable.art_day,if(now)"Nothing yet. Type your first one below." else "Nothing recorded.")}
+  else items(rows,key={it.id}){e->EntryRow(e,divider=e!==rows.last()){onEntry(e)}}
  }
 }
 
