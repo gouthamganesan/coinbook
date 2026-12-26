@@ -1,0 +1,16 @@
+Running on emulator-5554
+ > Flow chit-schema-ui-continue
+Tap on "Show roots"... COMPLETED
+Tap on "Downloads"... COMPLETED
+Tap on "chit-hdfc-columns.csv"... COMPLETED
+Tap on "Find transactions"... COMPLETED
+Assert that "3 entries found" is visible... COMPLETED
+Assert that "How columns were read" is visible... COMPLETED
+Take screenshot /private/tmp/chit-schema-review... COMPLETED
+Scrolling DOWN until "Expenses" is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled... COMPLETED
+Assert that "₹1,430" is visible... COMPLETED
+Assert that "₹50,000" is visible... COMPLETED
+Take screenshot /private/tmp/chit-schema-totals... COMPLETED
+Tap on "Cancel import"... COMPLETED
+Tap on "Discard"... COMPLETED
+Assert that "Home" is visible... COMPLETED

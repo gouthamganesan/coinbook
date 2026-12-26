@@ -1,0 +1,44 @@
+appId: dev.goutham.chit
+---
+- launchApp:
+    stopApp: true
+- assertVisible: 'Home'
+- takeScreenshot: emulator/home
+- tapOn: 'Add entry.*'
+- assertVisible: 'New entry'
+- tapOn: 'Amount'
+- inputText: '123.45'
+- pressKey: BACK
+- tapOn: 'Paid to / description'
+- inputText: 'Codex Simulator Coffee'
+- pressKey: BACK
+- tapOn: 'Category'
+- tapOn: 'Coffee'
+- takeScreenshot: emulator/manual-entry
+- tapOn: 'Save expense'
+- assertVisible: 'Home'
+- tapOn: 'Insights'
+- assertVisible: 'Spending'
+- takeScreenshot: emulator/insights-month
+- tapOn: 'Year'
+- takeScreenshot: emulator/insights-year
+- tapOn: 'Home'
+- tapOn: 'Add entry.*'
+- tapOn: 'Describe an expense or ask a question'
+- inputText: 'Paid 100 coffee yesterday'
+- takeScreenshot: emulator/keyboard-entry
+- extendedWaitUntil:
+    visible: '.*Couldn.t read.*'
+    timeout: 60000
+- takeScreenshot: emulator/nano-unavailable
+- pressKey: BACK
+- tapOn: 'Cancel'
+- tapOn: 'Discard'
+- longPressOn: 'Add entry.*'
+- assertVisible: 'Import statement'
+- takeScreenshot: emulator/import-empty
+- tapOn: 'Choose files'
+- takeScreenshot: emulator/file-picker
+- pressKey: BACK
+- tapOn: 'Cancel import'
+- assertVisible: 'Home'

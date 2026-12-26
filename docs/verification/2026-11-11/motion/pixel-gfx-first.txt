@@ -1,0 +1,82 @@
+Applications Graphics Acceleration Info:
+Uptime: 212305886 Realtime: 383381752
+
+** Graphics info for pid 14785 [dev.goutham.chit] **
+
+Stats since: 212224172244722ns
+Total frames rendered: 723
+Janky frames: 30 (4.15%)
+Janky frames (legacy): 88 (12.17%)
+50th percentile: 5ms
+90th percentile: 11ms
+95th percentile: 17ms
+99th percentile: 97ms
+Number Missed Vsync: 2
+Number High input latency: 297
+Number Slow UI thread: 30
+Number Slow bitmap uploads: 0
+Number Slow issue draw commands: 2
+Number Frame deadline missed: 30
+Number Frame deadline missed (legacy): 63
+HISTOGRAM: 5ms=455 6ms=126 7ms=36 8ms=17 9ms=8 10ms=3 11ms=14 12ms=7 13ms=9 14ms=7 15ms=2 16ms=1 17ms=2 18ms=1 19ms=2 20ms=2 21ms=3 22ms=1 23ms=0 24ms=1 25ms=1 26ms=0 27ms=0 28ms=1 29ms=0 30ms=0 31ms=0 32ms=2 34ms=0 36ms=0 38ms=0 40ms=0 42ms=0 44ms=0 46ms=0 48ms=0 53ms=0 57ms=1 61ms=1 65ms=1 69ms=1 73ms=0 77ms=1 81ms=2 85ms=4 89ms=1 93ms=1 97ms=2 101ms=4 105ms=1 109ms=0 113ms=0 117ms=0 121ms=1 125ms=0 129ms=0 133ms=0 150ms=0 200ms=1 250ms=0 300ms=0 350ms=0 400ms=0 450ms=0 500ms=0 550ms=0 600ms=0 650ms=0 700ms=0 750ms=0 800ms=0 850ms=0 900ms=0 950ms=0 1000ms=0 1050ms=0 1100ms=0 1150ms=0 1200ms=0 1250ms=0 1300ms=0 1350ms=0 1400ms=0 1450ms=0 1500ms=0 1550ms=0 1600ms=0 1650ms=0 1700ms=0 1750ms=0 1800ms=0 1850ms=0 1900ms=0 1950ms=0 2000ms=0 2050ms=0 2100ms=0 2150ms=0 2200ms=0 2250ms=0 2300ms=0 2350ms=0 2400ms=0 2450ms=0 2500ms=0 2550ms=0 2600ms=0 2650ms=0 2700ms=0 2750ms=0 2800ms=0 2850ms=0 2900ms=0 2950ms=0 3000ms=0 3050ms=0 3100ms=0 3150ms=0 3200ms=0 3250ms=0 3300ms=0 3350ms=0 3400ms=0 3450ms=0 3500ms=0 3550ms=0 3600ms=0 3650ms=0 3700ms=0 3750ms=0 3800ms=0 3850ms=0 3900ms=0 3950ms=0 4000ms=0 4050ms=0 4100ms=0 4150ms=0 4200ms=0 4250ms=0 4300ms=0 4350ms=0 4400ms=0 4450ms=0 4500ms=0 4550ms=0 4600ms=0 4650ms=0 4700ms=0 4750ms=0 4800ms=0 4850ms=0 4900ms=0 4950ms=0
+50th gpu percentile: 1ms
+90th gpu percentile: 2ms
+95th gpu percentile: 2ms
+99th gpu percentile: 3ms
+GPU HISTOGRAM: 1ms=396 2ms=307 3ms=19 4ms=1 5ms=0 6ms=0 7ms=0 8ms=0 9ms=0 10ms=0 11ms=0 12ms=0 13ms=0 14ms=0 15ms=0 16ms=0 17ms=0 18ms=0 19ms=0 20ms=0 21ms=0 22ms=0 23ms=0 24ms=0 25ms=0 4950ms=0
+
+Pipeline=Skia (Vulkan)
+Memory policy:
+  Max surface area: 3655680
+  Max resource usage: 175.47MB (x48)
+  Background retention: 50% (altUiHidden = true)
+  GPU Context timeout: 10
+Contexts: 1 (stopped = 0)
+CPU Caches:
+  Glyph Cache: 308.98 KB (1 entry)
+  Glyph Count: 21 
+Total CPU memory usage:
+  316394 bytes, 308.98 KB (0.00 bytes is purgeable)
+GPU Caches:
+  Other:
+    Other: 19.12 KB (1 entry)
+    Buffer Object: 38.05 KB (3 entries)
+  SW Path Mask:
+    Surface: 243.09 KB (6 entries)
+  Image:
+    Surface: 471.16 KB (94 entries)
+  Scratch:
+    Buffer Object: 910.75 KB (18 entries)
+    Surface: 114.04 MB (122 entries)
+Total GPU memory usage:
+  121301136 bytes, 115.68 MB (43.60 MB is purgeable)
+Pipeline Cache: inactive
+GraphicBufferAllocator buffers:
+            Handle |         Size |     W (Stride) x H | Layers |   Format |      Usage | Requestor
+0xb400007cfa650470 | 14280.00 KiB | 1280 (1280) x 2856 |      1 |        1 | 0x     b00 | VRI[MainActivity]#0(BLAST Consumer)0
+0xb400007cfa650530 | 14280.00 KiB | 1280 (1280) x 2856 |      1 |        1 | 0x     b00 | VRI[MainActivity]#0(BLAST Consumer)0
+0xb400007cfa650710 | 14280.00 KiB | 1280 (1280) x 2856 |      1 |        1 | 0x     b00 | VRI[MainActivity]#0(BLAST Consumer)0
+0xb400007cfa650c50 | 14280.00 KiB | 1280 (1280) x 2856 |      1 |        1 | 0x     b00 | VRI[MainActivity]#0(BLAST Consumer)0
+0xb400007cfa650c80 | 14280.00 KiB | 1280 (1280) x 2856 |      1 |        1 | 0x     b00 | VRI[MainActivity]#0(BLAST Consumer)0
+Total allocated by GraphicBufferAllocator (estimate): 71400.00 KB
+Imported gralloc buffers:
++ name:VRI[MainActivity]#0(BLAST Consumer)0, id:536513, size:14348.78KiB, w/h:1280x2856, usage: 0xb00, req fmt:1, fourcc/mod:875708993/10520408729537478695, dataspace: 0x8810000, compressed: true
++ name:VRI[MainActivity]#0(BLAST Consumer)0, id:536509, size:14348.78KiB, w/h:1280x2856, usage: 0xb00, req fmt:1, fourcc/mod:875708993/10520408729537478695, dataspace: 0x8810000, compressed: true
++ name:VRI[MainActivity]#0(BLAST Consumer)0, id:536507, size:14348.78KiB, w/h:1280x2856, usage: 0xb00, req fmt:1, fourcc/mod:875708993/10520408729537478695, dataspace: 0x8810000, compressed: true
++ name:VRI[MainActivity]#0(BLAST Consumer)0, id:536511, size:14348.78KiB, w/h:1280x2856, usage: 0xb00, req fmt:1, fourcc/mod:875708993/10520408729537478695, dataspace: 0x8810000, compressed: true
++ name:VRI[MainActivity]#0(BLAST Consumer)0, id:536515, size:14348.78KiB, w/h:1280x2856, usage: 0xb00, req fmt:1, fourcc/mod:875708993/10520408729537478695, dataspace: 0x8810000, compressed: true
+Total imported by gralloc: 71743.91KiB
+
+Profile data in ms:
+
+	dev.goutham.chit/dev.goutham.chit.MainActivity/android.view.ViewRootImpl@4942049 (visibility=0)
+View hierarchy:
+
+  dev.goutham.chit/dev.goutham.chit.MainActivity/android.view.ViewRootImpl@4942049
+  9 views, 16.31 kB of render nodes
+
+
+Total ViewRootImpl   : 1
+Total attached Views : 9
+Total RenderNode     : 16.31 kB (used) / 40.38 kB (capacity)
+

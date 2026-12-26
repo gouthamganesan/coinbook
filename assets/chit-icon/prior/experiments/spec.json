@@ -1,0 +1,30 @@
+{
+  "name": "Chit",
+  "target_platforms": [
+    "Android"
+  ],
+  "brief": "A single bent-paper C strip, broad open right mouth, rounded spine, and one clipped folded upper terminal. Chit monogram readable at32px.",
+  "semantic_review": {
+    "status": "exact-enough",
+    "identity_risk": "low",
+    "basis": "New vector mark authored for this task, preserving Chit palette.",
+    "route": "semantic-svg",
+    "notes": "Fold C chosen over Cut C and rectangular Fold after 32px inspection; single continuous silhouette, no generic document frame."
+  },
+  "fill": {
+    "solid": "extended-srgb:0.97255,0.85098,0.89804,1.00000"
+  },
+  "layers": [
+    {
+      "name": "background",
+      "svg": "<rect width=\"1024\" height=\"1024\" fill=\"#f8d9e5\"/>",
+      "composer": {
+        "include": false
+      }
+    },
+    {
+      "name": "folded C",
+      "svg": "<path d=\"M704 246 H366 Q294 246 294 318 V706 Q294 778 366 778 H694 V650 H422 V374 H614 V438 L742 310 Z\" fill=\"#843650\"/>"
+    }
+  ]
+}

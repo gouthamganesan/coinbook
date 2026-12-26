@@ -1,0 +1,16 @@
+[
+ {"case":"hdfc-sent-multiline","sender":"AD-HDFCBK-S","body":"Amt Sent Rs.275.50\nFrom HDFC Bank A/C *1111\nTo VPA shop@example\nOn 10-Nov-26\nUPI Ref 000000000001","expected":{"direction":"out","amountPaise":27550,"date":"2026-11-10"}},
+ {"case":"icici-recipient-credited","sender":"VM-ICICIT-S","body":"ICICI Bank Acct XX2222 debited for Rs 640.00 on 09-Nov-26; METRO SHOP credited. UPI:000000000002. Avl Bal Rs 12500.00.","expected":{"direction":"out","amountPaise":64000,"date":"2026-11-09"}},
+ {"case":"card-spend-not-cycle-total","sender":"AX-ICICIB-S","body":"INR 399.00 spent using card XX3333 on 08/11/2026 at NETFLIX. Total spend INR 7999.00. Available limit INR 90000.00.","expected":{"direction":"out","amountPaise":39900,"date":"2026-11-08"}},
+ {"case":"balance-first-not-amount","sender":"HDFCBK","body":"Avl Bal Rs.5000.00; spent Rs.250.00 at BLUE TOKAI using Card XX4444 on 10-Nov-26.","expected":{"direction":"out","amountPaise":25000}},
+ {"case":"salary-credit","sender":"AXISBK","body":"Your A/c XX5555 is credited INR 90000.00 on 01-Nov-2026. Info SALARY. Closing bal INR 104500.00.","expected":{"direction":"in","amountPaise":9000000,"category":"salary"}},
+ {"case":"future-mandate","sender":"KOTAKB-S","body":"Your subscription of INR 499.00 to STREAM APP will be debited on 11-Nov-26. Maintain balance.","expected":{"bookable":false}},
+ {"case":"otp-not-spend","sender":"AD-SBIOTP-T","body":"123456 is OTP for INR 2500.00 payment at SHOP. Do not share.","expected":{"bookable":false}},
+ {"case":"failed-no-debit","sender":"SBIINB","body":"Your UPI payment of Rs 999.00 failed. Account not debited.","expected":{"bookable":false}},
+ {"case":"balance-only","sender":"CNRBNK-S","body":"Available Balance in A/c XX6666 is INR 45678.90 as on 10-Nov-26.","expected":{"bookable":false}},
+ {"case":"credit-card-repayment","sender":"HDFCBK-S","body":"Payment of Rs.12000.00 received towards your credit card XX7777. Available limit Rs.50000.00.","expected":{"autoExpense":false,"review":true}},
+ {"case":"atm-is-cash-transfer","sender":"SBIINB-S","body":"Rs.3000.00 withdrawn at ATM using Card XX8888 on 10-Nov-26. Available balance Rs.20000.00.","expected":{"autoExpense":false,"review":true}},
+ {"case":"refund-not-new-salary","sender":"ICICIT-S","body":"Refund of INR 650.00 credited to your card XX9999 on 10-Nov-26 for cancelled merchant order.","expected":{"direction":"in","amountPaise":65000,"category":"refund"}},
+ {"case":"foreign-not-rupees","sender":"ICICIB-S","body":"USD 20.00 spent on card XX1234 at SOFTWARE. Avl limit INR 80000.00.","expected":{"autoExpense":false,"reason":"foreign amount is not INR; INR field is credit limit"}},
+ {"case":"no-currency-date-not-amount","sender":"personal","body":"See you on 10/11/2026, account ending 4321.","expected":{"bookable":false}}
+]

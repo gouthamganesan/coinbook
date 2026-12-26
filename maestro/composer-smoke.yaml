@@ -1,0 +1,39 @@
+appId: dev.goutham.chit
+---
+- launchApp:
+    stopApp: true
+- tapOn: 'Type an expense or a question'
+- inputText: '350 coffee at Codex Test Cafe'
+- extendedWaitUntil:
+    visible: 'Save 1 entry'
+    timeout: 90000
+- assertVisible: '₹350'
+- eraseText: 100
+- inputText: '450 coffee at Codex Test Cafe'
+- extendedWaitUntil:
+    visible: 'Save 1 entry'
+    timeout: 90000
+- assertVisible: '₹450'
+- assertNotVisible: '₹350'
+- takeScreenshot: final/composer-preview
+- tapOn: 'Save 1 entry'
+- assertNotVisible: 'Save 1 entry'
+- assertVisible: '(?i)Codex Test Cafe.*'
+- launchApp:
+    stopApp: true
+- assertVisible: '(?i)Codex Test Cafe.*'
+- tapOn: '(?i)Codex Test Cafe.*'
+- tapOn: 'More entry options'
+- tapOn: 'Delete entry'
+- tapOn: 'Delete'
+- assertNotVisible: '(?i)Codex Test Cafe.*'
+- tapOn: 'Type an expense or a question'
+- inputText: '120 sweets at Adyar Ananda Bhavan'
+- extendedWaitUntil:
+    visible: 'Save 1 entry'
+    timeout: 90000
+- assertVisible: 'Food & dining'
+- takeScreenshot: final/merchant-preview
+- tapOn: 'Cancel preview'
+- eraseText: 100
+- pressKey: BACK

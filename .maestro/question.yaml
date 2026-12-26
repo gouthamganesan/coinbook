@@ -1,0 +1,16 @@
+appId: dev.goutham.chit
+---
+- launchApp
+- assertVisible: '.*Blue Tokai.*'
+- tapOn: 'Type an expense or a question'
+- inputText: 'how much on coffee today?'
+- extendedWaitUntil:
+    visible: 'Gemini Nano .*On device'
+    timeout: 90000
+- hideKeyboard
+- assertVisible: '.*Calculated from your ledger.*'
+- takeScreenshot: artifacts/answer
+- stopApp
+- launchApp
+- assertVisible: '.*Blue Tokai.*'
+- takeScreenshot: artifacts/persisted-ledger

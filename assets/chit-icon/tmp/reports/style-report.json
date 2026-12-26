@@ -1,0 +1,67 @@
+{
+  "mode": "icon-spec-authoring",
+  "layout": "delivery",
+  "spec": "~/Projects/chit/assets/chit-icon/tmp/work/spec.json",
+  "work_spec": "tmp/work/spec.json",
+  "name": "Chit",
+  "canvas": 1024,
+  "target_platforms": [
+    "Android"
+  ],
+  "deliverable_type": null,
+  "source_reference": "",
+  "brief": "A single bent-paper C strip, broad open right mouth, rounded spine, and one clipped folded upper terminal. Chit monogram readable at32px.",
+  "renderer": "@resvg/resvg-js",
+  "generated_files": [
+    "chit-icon.preview.svg",
+    "chit-icon.preview.png",
+    "chit-icon.svg",
+    "chit-icon.png",
+    "layers/01-background.svg",
+    "layers/02-folded-c.svg",
+    "tmp/README.md",
+    "tmp/reports/style-report.json",
+    "tmp/reports/package-verification.json",
+    "tmp/reports/reference-diff.png",
+    "tmp/reports/reference-overlay.png",
+    "tmp/reports/reference-side-by-side.png",
+    "tmp/reports/visual-review.json"
+  ],
+  "generated_directories": [
+    "tmp/reports",
+    "layers",
+    "tmp"
+  ],
+  "preview_svg": "chit-icon.preview.svg",
+  "preview_png": "chit-icon.preview.png",
+  "app_svg": "chit-icon.svg",
+  "app_png": "chit-icon.png",
+  "layers": [
+    "layers/01-background.svg",
+    "layers/02-folded-c.svg"
+  ],
+  "apple_adapter": null,
+  "preview_background_layers": [
+    {
+      "layer": "background",
+      "source_layer": "layers/01-background.svg",
+      "role": "preview-only-simple-fill"
+    }
+  ],
+  "icon_composer_layer_decisions": [],
+  "background_mode": "spec",
+  "semantic_review": {
+    "status": "exact-enough",
+    "identity_risk": "low",
+    "basis": "New vector mark authored for this task, preserving Chit palette.",
+    "route": "semantic-svg",
+    "notes": "Fold C chosen over Cut C and rectangular Fold after 32px inspection; single continuous silhouette, no generic document frame."
+  },
+  "warnings": [],
+  "claims": [
+    "spec-driven reusable cross-platform icon source package",
+    "semantic source layers retained",
+    "rounded preview PNG rendered by @resvg/resvg-js",
+    "unrounded app/source canvas outputs retained separately from preview masking"
+  ]
+}

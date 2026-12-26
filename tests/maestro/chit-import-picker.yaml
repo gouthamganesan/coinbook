@@ -1,0 +1,17 @@
+appId: dev.goutham.chit
+---
+- launchApp:
+    stopApp: true
+- tapOn: 'Home'
+- longPressOn: 'Add entry.*'
+- tapOn: 'Choose files'
+- tapOn: 'Show roots'
+- tapOn: 'Downloads'
+- tapOn: 'chit-test.pdf'
+- assertVisible: 'chit-test.pdf'
+- takeScreenshot: emulator-import/attached-pdf
+- tapOn: 'Find transactions'
+- extendedWaitUntil:
+    visible: '.*Nano.*'
+    timeout: 60000
+- takeScreenshot: emulator-import/unavailable

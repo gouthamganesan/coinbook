@@ -1,0 +1,24 @@
+appId: dev.goutham.chit
+---
+- launchApp:
+    stopApp: true
+- assertVisible: 'Home'
+- repeat:
+    times: 4
+    commands:
+      - tapOn: 'Insights'
+      - assertVisible: 'Spending'
+      - tapOn: 'Home'
+- tapOn: 'Settings'
+- tapOn: 'Appearance.*'
+- pressKey: BACK
+- assertVisible: 'Settings'
+- pressKey: BACK
+- tapOn: 'Add entry.*'
+- assertVisible: 'New entry'
+- pressKey: BACK
+- assertVisible: 'Home'
+- longPressOn: 'Add entry.*'
+- assertVisible: 'Import statement'
+- pressKey: BACK
+- assertVisible: 'Home'

@@ -1,0 +1,30 @@
+{
+  "name": "Chit",
+  "target_platforms": [
+    "Android"
+  ],
+  "brief": "Original Chit pink rupee identity restored at user request.",
+  "semantic_review": {
+    "status": "exact-enough",
+    "identity_risk": "low",
+    "basis": "New vector mark authored for this task, preserving Chit palette.",
+    "route": "semantic-svg",
+    "notes": "Exact original project-local rupee vector restored; experimental C not active."
+  },
+  "fill": {
+    "solid": "extended-srgb:0.97255,0.85098,0.89804,1.00000"
+  },
+  "layers": [
+    {
+      "name": "background",
+      "svg": "<rect width=\"1024\" height=\"1024\" fill=\"#f8d9e5\"/>",
+      "composer": {
+        "include": false
+      }
+    },
+    {
+      "name": "rupee",
+      "svg": "<g transform=\"scale(9.4814814815)\"><path d=\"M36 32h36M36 44h36M40 32c25 0 25 24 0 24l24 23\" fill=\"none\" stroke=\"#843650\" stroke-width=\"6\" stroke-linecap=\"round\"/></g>"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+# Push tests/fixtures/statements/hdfc-columns-synthetic.csv as Download/chit-hdfc-columns.csv first.
+# Review and discard only; does not save transactions.
+appId: dev.goutham.chit
+---
+- pressKey: BACK
+- launchApp:
+    stopApp: true
+- runFlow:
+    when:
+      visible: 'Import statement'
+    commands:
+      - pressKey: BACK
+- longPressOn: 'Add entry.*'
+- assertVisible: 'Import statement'
+- tapOn: 'Choose files'
+- tapOn: 'Show roots'
+- tapOn: 'Downloads'
+- tapOn: 'chit-hdfc-columns.csv'
+- tapOn: 'Find transactions'
+- assertVisible: '3 entries found'
+- assertVisible: 'How columns were read'
+- takeScreenshot: /private/tmp/chit-schema-review
+- scrollUntilVisible:
+    element: 'Expenses'
+    direction: DOWN
+- assertVisible: '₹1,430'
+- assertVisible: '₹50,000'
+- takeScreenshot: /private/tmp/chit-schema-totals
+- tapOn: 'Cancel import'
+- tapOn: 'Discard'
+- assertVisible: 'Home'

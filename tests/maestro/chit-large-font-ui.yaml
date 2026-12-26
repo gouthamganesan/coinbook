@@ -1,0 +1,27 @@
+appId: dev.goutham.chit
+---
+- launchApp:
+    stopApp: true
+- assertVisible: 'Home'
+- takeScreenshot: emulator-large/home
+- tapOn: 'Codex Simulator Coffee'
+- takeScreenshot: emulator-large/edit-sheet
+- pressKey: BACK
+- tapOn: 'Add entry.*'
+- assertVisible: 'New entry'
+- takeScreenshot: emulator-large/add
+- scrollUntilVisible:
+    element:
+      text: 'Date'
+    direction: DOWN
+- tapOn: 'Date'
+- takeScreenshot: emulator-large/date-picker
+- pressKey: BACK
+- tapOn: 'Describe an expense or ask a question'
+- inputText: '250 coffee yesterday'
+- takeScreenshot: emulator-large/keyboard
+- pressKey: BACK
+- tapOn: 'Cancel'
+- tapOn: 'Discard'
+- tapOn: 'Insights'
+- takeScreenshot: emulator-large/insights

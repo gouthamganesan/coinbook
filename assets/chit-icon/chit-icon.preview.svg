@@ -1,0 +1,5 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs><clipPath id="chit-clip"><rect width="1024" height="1024" rx="224"/></clipPath></defs>
+<g clip-path="url(#chit-clip)"><rect width="1024" height="1024" fill="#f8d9e5"/>
+<g transform="scale(9.4814814815)"><path d="M36 32h36M36 44h36M40 32c25 0 25 24 0 24l24 23" fill="none" stroke="#843650" stroke-width="6" stroke-linecap="round"/></g></g>
+</svg>

@@ -1,0 +1,38 @@
+appId: dev.goutham.chit
+---
+- launchApp:
+    stopApp: true
+- tapOn: 'Add entry.*'
+- tapOn: 'Amount'
+- inputText: '42.17'
+- pressKey: BACK
+- tapOn: 'Paid to / description'
+- inputText: 'Codex Duplicate Cafe'
+- pressKey: BACK
+- tapOn: 'Save expense'
+- assertVisible: 'Home'
+- assertVisible: 'Time not recorded'
+- tapOn: 'Add entry.*'
+- tapOn: 'Amount'
+- inputText: '42.17'
+- pressKey: BACK
+- tapOn: 'Paid to / description'
+- inputText: 'Codex Duplicate Cafe'
+- pressKey: BACK
+- tapOn: 'Save expense'
+- assertVisible: 'Could this be the same payment?'
+- takeScreenshot: emulator/duplicate-review
+- tapOn: 'Use existing entry'
+- assertVisible: 'Home'
+- tapOn: 'Add entry.*'
+- tapOn: 'Amount'
+- inputText: '42.17'
+- pressKey: BACK
+- tapOn: 'Paid to / description'
+- inputText: 'Codex Duplicate Cafe'
+- pressKey: BACK
+- tapOn: 'Save expense'
+- assertVisible: 'Could this be the same payment?'
+- tapOn: 'Save as separate payment'
+- assertVisible: 'Home'
+- takeScreenshot: emulator/duplicate-kept-separate

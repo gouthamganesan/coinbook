@@ -1,0 +1,9 @@
+
+dev.goutham.chit.StatementDeviceTest:..........
+dev.goutham.chit.StatementPipelineDeviceTest:.
+
+Time: 5.02
+
+OK (11 tests)
+
+

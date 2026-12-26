@@ -1,0 +1,43 @@
+appId: dev.goutham.chit
+---
+- launchApp:
+    stopApp: true
+- tapOn: 'Add entry.*'
+- tapOn: 'Amount'
+- inputText: '17.42'
+- pressKey: BACK
+- tapOn: 'Paid to / description'
+- inputText: 'Motion Draft'
+- pressKey: BACK
+- tapOn: 'Import statement'
+- assertVisible: 'Bring your transactions together'
+- pressKey: BACK
+- assertVisible: '17.42'
+- assertVisible: 'Motion Draft'
+- pressKey: BACK
+- assertVisible: 'Discard this draft?'
+- tapOn: 'Discard'
+- assertVisible: 'Home'
+- tapOn:
+    text: 'Codex Duplicate Cafe'
+    index: 0
+- assertVisible: 'Edit entry'
+- tapOn: 'Close entry'
+- assertVisible: 'Home'
+- tapOn:
+    text: 'Codex Duplicate Cafe'
+    index: 0
+- tapOn: 'Description'
+- eraseText
+- inputText: 'Motion saved entry.*'
+- pressKey: BACK
+- tapOn: 'Close entry'
+- assertVisible: 'Discard your changes?'
+- tapOn: 'Keep editing'
+- assertVisible: 'Motion saved entry.*'
+- tapOn: 'Save changes'
+- assertVisible: 'Home'
+- assertVisible: 'Motion saved entry.*'
+- tapOn: 'Motion saved entry.*'
+- pressKey: BACK
+- assertVisible: 'Home'

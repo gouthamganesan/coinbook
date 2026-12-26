@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bundled Material Symbols outline; visible bounds centered in a 24dp viewport. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M6 22Q5.175 22 4.5875 21.4125Q4 20.825 4 20V8Q4 7.175 4.5875 6.5875Q5.175 6 6 6H8Q8 4.35 9.175 3.175Q10.35 2 12 2Q13.65 2 14.825 3.175Q16 4.35 16 6H18Q18.825 6 19.4125 6.5875Q20 7.175 20 8V20Q20 20.825 19.4125 21.4125Q18.825 22 18 22ZM6 20H18Q18 20 18 20Q18 20 18 20V8Q18 8 18 8Q18 8 18 8H16V10Q16 10.425 15.7125 10.7125Q15.425 11 15 11Q14.575 11 14.2875 10.7125Q14 10.425 14 10V8H10V10Q10 10.425 9.7125 10.7125Q9.425 11 9 11Q8.575 11 8.2875 10.7125Q8 10.425 8 10V8H6Q6 8 6 8Q6 8 6 8V20Q6 20 6 20Q6 20 6 20ZM10 6H14Q14 5.175 13.4125 4.5875Q12.825 4 12 4Q11.175 4 10.5875 4.5875Q10 5.175 10 6ZM6 20Q6 20 6 20Q6 20 6 20V8Q6 8 6 8Q6 8 6 8Q6 8 6 8Q6 8 6 8V20Q6 20 6 20Q6 20 6 20Z" />
+</vector>
