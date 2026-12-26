@@ -58,13 +58,20 @@ Quoted SMS: ${JSONObject.quote(s.body.take(5000))}""")
   val fallback=Instant.ofEpochMilli(s.timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
   return Entry(amount=amount.paise,title=data.optString("title").take(100).ifBlank{"Transaction"},category=category,direction=direction,date=resolvedDate.date,status=if(review)"review" else "posted",occurredAt=s.timestamp,sourceId=s.id,source=s.body,sender=s.sender,note="${amount.text} from SMS · ${resolvedDate.note}",transactionTime=validatedTransactionTime(s.body,data.optString("time"),data.optString("timeText")),paymentMethod=validatedPaymentMethod(s.body,data.optString("paymentMethod")),transactionRef=validatedTransactionReference(s.body,data.optString("transactionRef")),details=validatedDetails(s.body,data.optString("details")))
  }
- suspend fun drain(){if(processing.value||store.readSetting("paused")=="yes")return;processing.value=true
+ private var restUntil=0L
+ private fun rest(){restUntil=android.os.SystemClock.elapsedRealtime()+30_000}
+ private suspend fun ready()=try{withTimeout(30000){model.checkStatus()}==FeatureStatus.AVAILABLE}catch(e:TimeoutCancellationException){false}catch(e:CancellationException){throw e}catch(_:Exception){false}
+ /** Messages wait, untouched, while the model is missing or busy. Only a message it really tried counts as a failure. */
+ suspend fun drain(){if(processing.value||store.readSetting("paused")=="yes"||android.os.SystemClock.elapsedRealtime()<restUntil)return
+  if(withContext(Dispatchers.IO){store.next()}==null)return
+  if(!ready()){check();rest();return}
+  processing.value=true
   try{while(currentCoroutineContext().isActive && store.readSetting("paused")!="yes" && !userInputBusy){
    val s=withContext(Dispatchers.IO){store.next()}?:break
    try{val e=analyzeSms(s);withContext(Dispatchers.IO){store.finish(s,e,if(e==null)"Not a completed INR transaction" else "Analyzed")}}
    catch(e:TimeoutCancellationException){withContext(Dispatchers.IO){store.fail(s.id,"Nano timed out. Retry shortly.")};status.value="Analysis paused: Nano timed out";break}
    catch(e:CancellationException){throw e}
-   catch(e:Exception){withContext(Dispatchers.IO){store.fail(s.id,modelErrorReason(e))};status.value="Analysis paused: ${modelErrorReason(e)}";break}
+   catch(e:Exception){if(engineFailure(e)){status.value="Analysis paused: ${modelErrorReason(e)}";rest();break};withContext(Dispatchers.IO){store.fail(s.id,modelErrorReason(e))};status.value="Analysis paused: ${modelErrorReason(e)}";break}
   }}finally{processing.value=false}
  }
  suspend fun typed(text:String):JSONObject {
@@ -106,4 +113,6 @@ class BankSmsReceiver:BroadcastReceiver(){override fun onReceive(context:Context
  }
 }}
 
+/** The model's problem, not the message's: retry the same message later without using up its attempts. */
+internal fun engineFailure(error:Exception)=Regex("(?i)quota|background|busy|not ready").containsMatchIn(error.message.orEmpty())
 internal fun modelErrorReason(error:Exception):String {val message=error.message.orEmpty().lowercase();return when{message.contains("quota")->"Nano usage limit. Retry later.";message.contains("background")->"Chit must stay open for analysis.";message.contains("busy")->"Nano is busy. Retry shortly.";message.contains("amount evidence")->"Amount could not be grounded in SMS.";message.contains("direction")->"Transaction direction is unclear.";message.contains("unrecognized")->"Nano returned an unexpected format.";error is kotlinx.coroutines.TimeoutCancellationException->"Nano timed out. Retry shortly.";else->"Nano could not analyze this message. Retry."}}
