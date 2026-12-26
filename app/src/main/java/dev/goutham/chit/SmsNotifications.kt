@@ -22,8 +22,8 @@ internal object SmsNotifications {
   if(Build.VERSION.SDK_INT>=33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return
   val manager=context.getSystemService(NotificationManager::class.java)
   if(!manager.areNotificationsEnabled())return
-  manager.createNotificationChannel(NotificationChannel(CHANNEL,"Finance message review",NotificationManager.IMPORTANCE_DEFAULT).apply{
-   description="Private reminders to open Chit and analyze new finance messages"
+  manager.createNotificationChannel(NotificationChannel(CHANNEL,"New payments",NotificationManager.IMPORTANCE_DEFAULT).apply{
+   description="Tells you when a bank message is waiting"
    lockscreenVisibility=Notification.VISIBILITY_PRIVATE
   })
   val open=Intent(context,MainActivity::class.java).apply{
@@ -33,8 +33,8 @@ internal object SmsNotifications {
   val pending=PendingIntent.getActivity(context,0,open,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   val generic=Notification.Builder(context,CHANNEL)
    .setSmallIcon(R.drawable.chit_icon_monochrome)
-   .setContentTitle("Chit")
-   .setContentText("Open Chit to review a new finance message.")
+   .setContentTitle("New payment")
+   .setContentText("Open Podhum to check it.")
    .setContentIntent(pending).setAutoCancel(true)
    .setVisibility(Notification.VISIBILITY_PRIVATE)
    .setOnlyAlertOnce(true)

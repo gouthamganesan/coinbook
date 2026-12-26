@@ -19,10 +19,10 @@ class MainActivity:ComponentActivity(){
  private val vm by lazy{ViewModelProvider(this)[ChitViewModel::class.java]}
  private var migrationWeb:WebView?=null
  private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){
-  if(checkSelfPermission(Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED)vm.scan() else vm.notice.value="SMS permission is off. Typed entries still work."
+  if(checkSelfPermission(Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED)vm.scan() else vm.say("SMS permission is off. Typing still works.")
  }
  private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted->
-  vm.notice.value=if(granted)"Message alerts enabled. Open Chit to analyze and review." else "Message alerts are off. Messages still analyze when Chit is open."
+  vm.say(if(granted)"Alerts are on" else "Alerts are off. Messages are still read when you open the app.")
  }
  private fun enableMessageAlerts(){
   if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) && vm.store.readSetting("notifications_requested")=="yes"){
@@ -34,9 +34,9 @@ class MainActivity:ComponentActivity(){
    startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,packageName))
   }
  }
- private val export=registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null)lifecycleScope.launch(Dispatchers.IO){try{contentResolver.openOutputStream(uri)?.use{it.write(vm.store.csv().toByteArray())};vm.notice.value="CSV saved"}catch(_:Exception){vm.notice.value="Could not save CSV. Please retry."}}}
+ private val export=registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null)lifecycleScope.launch(Dispatchers.IO){try{contentResolver.openOutputStream(uri)?.use{it.write(vm.store.csv().toByteArray())};vm.say("CSV saved")}catch(_:Exception){vm.say("Could not save CSV. Please retry.")}}}
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);enableEdgeToEdge();handleReviewIntent(intent)
-  setContent{ChitScreen(vm,onScan=::scan,onExport={export.launch("chit-ledger.csv")},onNotificationPermission=::enableMessageAlerts)}
+  setContent{PodhumApp(vm,PhoneActions(::scan,{export.launch("podhum-ledger.csv")},::enableMessageAlerts))}
   migrate()
   lifecycleScope.launch{repeatOnLifecycle(Lifecycle.State.RESUMED){
    launch{vm.engine.check();if(vm.store.readSetting("scan_requested")=="yes"&&checkSelfPermission(Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED)vm.scan()}
@@ -51,7 +51,7 @@ class MainActivity:ComponentActivity(){
    override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest)=true
    override fun shouldInterceptRequest(view:WebView,request:WebResourceRequest)=WebResourceResponse("text/html","UTF-8","<html><body></body></html>".byteInputStream())
    override fun onPageFinished(view:WebView,url:String){view.evaluateJavascript("JSON.stringify({ledger:localStorage.getItem('chit-ledger'),theme:localStorage.getItem('chit-theme'),wall:localStorage.getItem('chit-wall')})"){encoded->
-    lifecycleScope.launch{try{val decoded=org.json.JSONTokener(encoded).nextValue() as String;withContext(Dispatchers.IO){vm.store.migrate(decoded)};vm.notice.value="Your ledger and preferences are ready";if(checkSelfPermission(Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED)vm.scan()}catch(_:Exception){vm.notice.value="Previous ledger could not be imported. It remains saved; reopen Chit to retry."}finally{web.destroy();migrationWeb=null}}
+    lifecycleScope.launch{try{val decoded=org.json.JSONTokener(encoded).nextValue() as String;withContext(Dispatchers.IO){vm.store.migrate(decoded)};vm.say("Your ledger and preferences are ready");if(checkSelfPermission(Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED)vm.scan()}catch(_:Exception){vm.say("Previous ledger could not be imported. It remains saved; reopen the app to retry.")}finally{web.destroy();migrationWeb=null}}
    }}
   };web.loadUrl("https://appassets.androidplatform.net/index.html")
  }

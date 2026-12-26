@@ -4,137 +4,132 @@ import android.app.Application
 import androidx.lifecycle.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import org.json.JSONObject
 import java.time.LocalDate
 
-data class UiState(val entries:List<Entry> = emptyList(),val budget:Long=3_000_000,val theme:String="system",val palette:String="peony",val totalMessages:Int=0,val pending:Int=0,val ignored:Int=0,val errors:Int=0,val done:Int=0,val paused:Boolean=false,val sms:Boolean=true,val errorSummary:String="",val smsPermission:Boolean=false,val categoryLabels:Map<String,String> = categories)
-/** Resolve the exact candidates displayed in a duplicate prompt, retaining the first new payment. */
-internal fun remainingAfterUsingExisting(entries:List<Entry>,conflicts:List<Pair<Entry,EntryDuplicate>>,current:List<Entry>):List<Entry>{
- for((candidate,duplicate) in conflicts){
-  check(entries.any{it===candidate}){"This batch changed. Compare its entries again."}
-  val existing=if(duplicate.existing.id>0)current.firstOrNull{it.id==duplicate.existing.id}else entries.firstOrNull{it===duplicate.existing}
-  check(existing!=null&&entryDuplicate(candidate,existing)!=null){"The matching entry changed. Compare this batch again."}
- }
- return entries.filterNot{entry->conflicts.any{it.first===entry}}
-}
+data class UiState(val entries:List<Entry> = emptyList(),val budget:Long=3_000_000,val theme:String="system",val totalMessages:Int=0,val pending:Int=0,val ignored:Int=0,val errors:Int=0,val done:Int=0,val paused:Boolean=false,val sms:Boolean=true,val errorSummary:String="",val smsPermission:Boolean=false,val categoryLabels:Map<String,String> = categories,val loaded:Boolean=false)
+/** One line at the bottom of the screen, with Undo when the change can be reversed. */
+internal data class Notice(val text:String,val undo:LedgerUndo?=null)
+
 class ChitViewModel(app:Application,private val savedState:SavedStateHandle):AndroidViewModel(app){
  val store=(app as ChitApp).store;val engine=(app as ChitApp).engine
- internal val imports=StatementImportController(app,engine,store,viewModelScope)
- internal val duplicatePrompt=MutableStateFlow<DuplicateSavePrompt?>(null)
- private var duplicateRetry:(()->Unit)?=null
- private var duplicateKeepExisting:(()->Unit)?=null
- internal fun resolveDuplicateSave(confirm:Boolean){val retry=duplicateRetry;val blocked=duplicatePrompt.value?.blocking!=false;duplicateRetry=null;duplicateKeepExisting=null;duplicatePrompt.value=null;if(confirm&&!blocked)retry?.invoke()}
- internal fun useExistingDuplicate(){val action=duplicateKeepExisting;resolveDuplicateSave(false);action?.invoke()}
- private fun requestDuplicateSave(error:EntryDuplicateException,retry:()->Unit,useExisting:(()->Unit)?=null){
-  duplicateRetry=if(error.duplicate.blocking)null else retry;duplicateKeepExisting=useExisting
-  duplicatePrompt.value=DuplicateSavePrompt(error.conflicts,error.duplicate.blocking,useExisting!=null)
- }
+ val ui=MutableStateFlow(UiState())
+ internal val notice=MutableStateFlow<Notice?>(null)
  val reviewRequest=MutableStateFlow<String?>(null)
- val ui=MutableStateFlow(UiState());val notice=MutableStateFlow("");val previews=MutableStateFlow<List<Entry>>(emptyList());val answer=MutableStateFlow("")
+ val categoryError=MutableStateFlow("")
+ val saving=MutableStateFlow(false)
+ private val scanning=MutableStateFlow(false)
+
+ // Typed sentence: the draft text, what was read from it, or the answer to a question.
  private var draftRevision=0L
- val draft=MutableStateFlow(savedState.get<String>("draft").orEmpty());val draftMessage=MutableStateFlow("");val categoryError=MutableStateFlow("");val analyzing=MutableStateFlow(false);val saving=MutableStateFlow(false);private val scanning=MutableStateFlow(false)
- val busy=combine(analyzing,saving,scanning,imports.state){a,s,r,i->a||s||r||i.working}.stateIn(viewModelScope,SharingStarted.Eagerly,false)
- private val drafts=DraftAnalyzer(viewModelScope,engine::typed,::applyTypedResult,
-  onError={draftMessage.value=if(it is TimeoutCancellationException)"This is taking longer than usual. Tap the arrow to retry." else "Couldn’t read this entry. Tap the arrow to retry or fill in the fields above."},
-  onAnalyzing={analyzing.value=it;refreshNanoPriority()},
-  eligible={it.trim().length>=4 && it.any(Char::isLetter) && (moneyEvidence(it,true).isNotEmpty() || it.trim().split(Regex("\\s+")).size>=2)})
- private fun refreshNanoPriority(){engine.userInputBusy=analyzing.value||imports.state.value.working}
+ val draft=MutableStateFlow(savedState.get<String>("draft").orEmpty())
+ val draftMessage=MutableStateFlow("")
+ val previews=MutableStateFlow<List<Entry>>(emptyList())
+ internal val answer=MutableStateFlow<LedgerAnswer?>(null)
+ val analyzing=MutableStateFlow(false)
+ val busy=combine(analyzing,saving,scanning){a,s,r->a||s||r}.stateIn(viewModelScope,SharingStarted.Eagerly,false)
+ private val drafts=DraftAnalyzer(viewModelScope,::readTyped,::applyTypedResult,
+  onError={draftMessage.value="Couldn’t read this one. Try “250 coffee”, or fill it in by hand."},
+  onAnalyzing={analyzing.value=it;engine.userInputBusy=it},
+  eligible={it.trim().length>=3&&it.any(Char::isLetter)&&(moneyEvidence(it,true).isNotEmpty()||it.trim().split(Regex("\\s+")).size>=2)},pauseMillis=600)
  init{
   drafts.update(draft.value)
-  viewModelScope.launch(start=CoroutineStart.UNDISPATCHED){imports.state.collect{refreshNanoPriority()}}
   viewModelScope.launch{store.revision.collect{refresh()}}
  }
- override fun onCleared(){duplicateRetry=null;duplicateKeepExisting=null;engine.userInputBusy=false;super.onCleared()}
- private suspend fun refresh(){ui.value=withContext(Dispatchers.IO){UiState(store.entries(),store.readSetting("budget","3000000").toLongOrNull()?:3000000,store.readSetting("theme","system"),store.readSetting("palette","peony"),store.count("all"),store.count("pending"),store.count("ignored"),store.count("error"),store.count("done"),store.readSetting("paused")=="yes",store.readSetting("sms","yes")=="yes",store.errorSummary(),getApplication<Application>().checkSelfPermission(android.Manifest.permission.READ_SMS)==android.content.pm.PackageManager.PERMISSION_GRANTED && getApplication<Application>().checkSelfPermission(android.Manifest.permission.RECEIVE_SMS)==android.content.pm.PackageManager.PERMISSION_GRANTED,store.categoryMap())}
+ override fun onCleared(){engine.userInputBusy=false;super.onCleared()}
+
+ internal fun say(text:String,undo:LedgerUndo?=null){notice.value=Notice(text,undo)}
+ private suspend fun refresh(){
+  val app=getApplication<Application>();fun granted(p:String)=app.checkSelfPermission(p)==android.content.pm.PackageManager.PERMISSION_GRANTED
+  ui.value=withContext(Dispatchers.IO){UiState(store.entries(),store.readSetting("budget","3000000").toLongOrNull()?:3000000,store.readSetting("theme","system"),store.count("all"),store.count("pending"),store.count("ignored"),store.count("error"),store.count("done"),store.readSetting("paused")=="yes",store.readSetting("sms","yes")=="yes",store.errorSummary(),granted(android.Manifest.permission.READ_SMS)&&granted(android.Manifest.permission.RECEIVE_SMS),store.categoryMap(),true)}
   val request=reviewRequest.value
-  if(request!=null && ui.value.entries.none{it.sourceId==request}){
+  if(request!=null&&ui.value.entries.none{it.sourceId==request}){
    val state=withContext(Dispatchers.IO){store.readableDatabase.rawQuery("SELECT state FROM messages WHERE id=?",arrayOf(request)).use{if(it.moveToFirst())it.getString(0)else null}}
-   if(reviewRequest.value==request && state in listOf("ignored","error")){
-    reviewRequest.value=null;notice.value=if(state=="ignored")"This message didn’t contain a completed expense."else"Couldn’t read this message. Retry it in Settings → Messages."
+   if(reviewRequest.value==request&&state in listOf("ignored","error")){
+    reviewRequest.value=null;say(if(state=="ignored")"That message wasn’t a completed payment." else "Couldn’t read that message. Try again in Settings, Bank messages.")
    }
   }
  }
  fun requestReview(sourceId:String){reviewRequest.value=sourceId;viewModelScope.launch{refresh()}}
  fun consumeReviewRequest(){reviewRequest.value=null}
- fun clearCategoryError(){categoryError.value=""}
- fun addCategory(name:String,onSuccess:(String)->Unit){
-  if(saving.value)return;saving.value=true;categoryError.value=""
-  viewModelScope.launch{try{val id=withContext(Dispatchers.IO){store.addCategory(name)};refresh();onSuccess(id)}catch(e:IllegalArgumentException){categoryError.value=e.message?:"Choose a different category name"}catch(_:Exception){categoryError.value="Couldn’t save the category. Try again."}finally{saving.value=false}}
- }
- fun renameCategory(id:String,name:String,onSuccess:()->Unit={}){
-  if(saving.value)return;saving.value=true;categoryError.value=""
-  viewModelScope.launch{try{withContext(Dispatchers.IO){store.renameCategory(id,name)};refresh();onSuccess()}catch(e:IllegalArgumentException){categoryError.value=e.message?:"Choose a different category name"}catch(_:Exception){categoryError.value="Couldn’t rename the category. Try again."}finally{saving.value=false}}
- }
- fun setting(k:String,v:String){viewModelScope.launch(Dispatchers.IO){store.setting(k,v)}}
- fun save(e:Entry,onSuccess:()->Unit={})=saveEntry(e,false,onSuccess)
- private fun saveEntry(e:Entry,allowLikelyDuplicates:Boolean,onSuccess:()->Unit){
+
+ // Ledger changes ---------------------------------------------------------------------------------
+ /** One write at a time. A repeat goes to [onRepeat] so the screen can ask in place, never silently. */
+ private fun change(failure:String,done:(LedgerUndo)->Unit,onRepeat:(EntryDuplicateException)->Unit={say(it.duplicate.message)},write:()->LedgerUndo){
   if(saving.value)return;saving.value=true
-  viewModelScope.launch{try{
-   withContext(Dispatchers.IO){store.save(e,allowLikelyDuplicates)}
-   notice.value=if(e.status=="excluded")"Excluded from your budget" else "Saved to your ledger";onSuccess()
-  }catch(error:EntryDuplicateException){
-   val original=if(e.id>0)withContext(Dispatchers.IO){store.entries().firstOrNull{it.id==e.id}}else null
-   val keep:(()->Unit)?=when{
-    e.id==0L->{{viewModelScope.launch{saving.value=true;try{
-     withContext(Dispatchers.IO){val current=store.entries().firstOrNull{it.id==error.duplicate.existing.id};check(current!=null&&entryDuplicate(e,current)!=null)}
-     notice.value="Kept the existing entry";onSuccess()
-    }catch(_:Exception){notice.value="These entries changed. Review them again before choosing."}finally{saving.value=false}}}}
-    original!=null&&original.status=="review"&&entryDuplicate(original,error.duplicate.existing)!=null->{{viewModelScope.launch{saving.value=true;try{withContext(Dispatchers.IO){store.dismissDuplicate(e.id,error.duplicate.existing.id)};notice.value="Kept the existing entry";onSuccess()}catch(_:Exception){notice.value="These entries changed. Review them again before choosing."}finally{saving.value=false}}}}
-    else->null
-   }
-   requestDuplicateSave(error,retry={saveEntry(e,true,onSuccess)},useExisting=keep)
+  viewModelScope.launch{
+   try{val undo=withContext(Dispatchers.IO){write()};refresh();done(undo)}
+   catch(e:CancellationException){throw e}
+   catch(e:EntryDuplicateException){onRepeat(e)}
+   catch(_:Exception){say(failure)}
+   finally{saving.value=false}
   }
-  catch(_:Exception){notice.value="Couldn’t save the entry. Please try again."}finally{saving.value=false}}
  }
- fun delete(e:Entry,onSuccess:()->Unit={}){if(saving.value)return;saving.value=true;viewModelScope.launch{try{withContext(Dispatchers.IO){store.delete(e.id)};notice.value="Entry removed";onSuccess()}catch(_:Exception){notice.value="Couldn’t remove the entry. Please try again."}finally{saving.value=false}}}
+ internal fun save(e:Entry,message:String,allowRepeat:Boolean=false,onRepeat:(EntryDuplicateException)->Unit={say(it.duplicate.message)},onSaved:()->Unit={})=
+  change("Couldn’t save that. Please try again.",{say(message,it);onSaved()},onRepeat){store.save(e,allowRepeat)}
+ internal fun delete(e:Entry,onDone:()->Unit={})=change("Couldn’t delete that. Please try again.",{say("Entry deleted",it);onDone()}){store.delete(e.id)}
+ internal fun split(e:Entry,first:SplitPart,second:SplitPart,allowRepeat:Boolean=false,onRepeat:(EntryDuplicateException)->Unit={say(it.duplicate.message)},onDone:()->Unit={})=
+  change("Couldn’t split that. Please try again.",{say("Split into ${inr(first.amount)} and ${inr(second.amount)}",it);onDone()},onRepeat){store.split(e.id,first,second,allowRepeat)}
+ internal fun join(e:Entry,onDone:()->Unit={}){val id=e.splitId?:return;change("Couldn’t join those. Please try again.",{say("Back to one ${inr(e.paid)} payment",it);onDone()}){store.join(id)}}
+ /** Leaves [candidate] out of the budget because [existing] already records the same payment. */
+ internal fun samePayment(candidate:Entry,existing:Entry,onDone:()->Unit={})=change("These entries changed. Check them again.",{say("Counted once",it);onDone()}){store.dismissDuplicate(candidate.id,existing.id)}
+ internal fun undo(u:LedgerUndo){viewModelScope.launch{
+  val ok=try{withContext(Dispatchers.IO){store.undo(u)}}catch(e:CancellationException){throw e}catch(_:Exception){false}
+  refresh();if(!ok)say("That entry has changed since, so it can’t be undone.")
+ }}
+
+ // Categories and settings -------------------------------------------------------------------------
+ fun clearCategoryError(){categoryError.value=""}
+ private fun category(write:()->String,onSuccess:(String)->Unit){
+  if(saving.value)return;saving.value=true;categoryError.value=""
+  viewModelScope.launch{try{val id=withContext(Dispatchers.IO){write()};refresh();onSuccess(id)}catch(e:CancellationException){throw e}catch(e:IllegalArgumentException){categoryError.value=e.message?:"Choose a different name"}catch(_:Exception){categoryError.value="Couldn’t save the category. Try again."}finally{saving.value=false}}
+ }
+ fun addCategory(name:String,onSuccess:(String)->Unit)=category({store.addCategory(name)},onSuccess)
+ fun renameCategory(id:String,name:String,onSuccess:()->Unit={})=category({store.renameCategory(id,name);id}){onSuccess()}
+ fun setting(k:String,v:String){viewModelScope.launch(Dispatchers.IO){store.setting(k,v)}}
+
+ // Bank messages -----------------------------------------------------------------------------------
  fun pause(){setting("paused",if(ui.value.paused)"no" else "yes")}
- fun scan(){if(scanning.value)return;scanning.value=true;viewModelScope.launch{store.setting("scan_requested","yes");try{val n=scanInbox(getApplication());store.setting("scan_requested","no");notice.value="Read $n received messages. Analysis continues while Chit is open.";store.retry();store.setting("paused","no")}catch(e:Exception){notice.value="Could not read SMS. Check permission and try again."}finally{scanning.value=false}}}
+ fun scan(){if(scanning.value)return;scanning.value=true;viewModelScope.launch{store.setting("scan_requested","yes");try{val n=scanInbox(getApplication());store.setting("scan_requested","no");say("Checked $n messages. New payments will appear as they’re read.");store.retry();store.setting("paused","no")}catch(e:CancellationException){throw e}catch(_:Exception){say("Couldn’t read messages. Check the SMS permission and try again.")}finally{scanning.value=false}}}
  fun retry(){viewModelScope.launch(Dispatchers.IO){store.retry();store.setting("paused","no")}}
- private var foreground=false
- private var draftPageActive=false
- fun setDraftPageActive(active:Boolean){draftPageActive=active;drafts.setActive(active&&foreground)}
- fun setDraftActive(active:Boolean){foreground=active;drafts.setActive(active&&draftPageActive);if(active)viewModelScope.launch{refresh()}}
- fun cancelInference(){foreground=false;drafts.setActive(false);imports.pause()}
- fun onDraftChanged(text:String){if(saving.value)return;draftRevision++;savedState["draft"]=text;draft.value=text;previews.value=emptyList();answer.value="";draftMessage.value="";drafts.update(text)}
- fun cancelPreview(){drafts.dismiss();previews.value=emptyList();draftMessage.value=""}
- fun submit(text:String){if(saving.value||analyzing.value)return;draft.value=text;draftMessage.value="";answer.value="";previews.value=emptyList();drafts.submit(text)}
- private fun applyTypedResult(text:String,result:org.json.JSONObject){
-  val categoryMap=store.categoryMap()
+
+ // Typed sentence ----------------------------------------------------------------------------------
+ private var foreground=false;private var addOpen=false
+ fun setDraftPageActive(active:Boolean){addOpen=active;drafts.setActive(active&&foreground)}
+ fun setDraftActive(active:Boolean){foreground=active;drafts.setActive(active&&addOpen);if(active)viewModelScope.launch{refresh()}}
+ fun cancelInference(){foreground=false;drafts.setActive(false)}
+ fun onDraftChanged(text:String){if(saving.value)return;draftRevision++;savedState["draft"]=text;draft.value=text;previews.value=emptyList();answer.value=null;draftMessage.value="";drafts.update(text)}
+ fun submit(){if(saving.value||analyzing.value)return;draftMessage.value="";answer.value=null;previews.value=emptyList();drafts.submit(draft.value)}
+ fun cancelDraft(){draftRevision++;drafts.dismiss();previews.value=emptyList();answer.value=null;savedState["draft"]="";draft.value="";draftMessage.value="";drafts.update("")}
+ /** Nano first. If it is missing, busy or slow, plain rules read simple sentences so typing always works. */
+ private suspend fun readTyped(text:String):JSONObject{
+  val nano=try{withTimeout(12_000){engine.typed(text)}}
+   catch(e:CancellationException){currentCoroutineContext().ensureActive();null}
+   catch(_:Exception){null}
+  if(nano!=null&&(nano.optString("kind")=="ask"||nano.optJSONArray("entries")?.length()?:0>0))return nano
+  return plainReading(text,ui.value.categoryLabels,ui.value.entries.map{it.title}.distinct())?:nano?:JSONObject().put("kind","hint")
+ }
+ private fun applyTypedResult(text:String,result:JSONObject){
+  val labels=ui.value.categoryLabels
   when(result.optString("kind")){
-   "entries"->{val list=groundedEntries(text,result,categoryMap);previews.value=list;if(list.isEmpty())draftMessage.value="Add an amount, like ‘250 coffee yesterday’."}
-   "ask"->{val period=result.optString("period","month");val cats=result.optJSONArray("categories");val allowed=if(cats==null)emptyList() else (0 until cats.length()).mapNotNull{resolveCategory(cats.optString(it),categoryMap)};val merchant=result.optString("merchant").take(100);val direction=if(result.optString("direction")=="in")"in" else "out";val from=periodStart(period);val end=if(period=="yesterday")LocalDate.now() else LocalDate.now().plusDays(1)
-    val hits=ui.value.entries.filter{it.status=="posted"&&it.direction==direction&&it.date>=from.toString()&&it.date<end.toString()&&(allowed.isEmpty()||it.category in allowed)&&(merchant.isBlank()||it.title.contains(merchant,true))}
-    val metric=result.optString("metric");val value=when(metric){"count"->"${hits.size} entries";"biggest"->hits.maxByOrNull{it.amount}?.let{"${inr(it.amount)} · ${it.title}"}?:"No matching entries";"left"->inr(ui.value.budget-ui.value.entries.filter{it.status=="posted"&&it.direction=="out"&&it.date>=LocalDate.now().withDayOfMonth(1).toString()&&it.date<=LocalDate.now().toString()}.sumOf{it.amount});else->inr(hits.sumOf{it.amount})}
-    answer.value="$value\n${if(metric=="left")"Left this month" else "${if(direction=="in")"Received" else "Spent"} · $period · ${hits.size} entries"}\nCalculated from confirmed ledger entries."
-   }
-   else->draftMessage.value="Add an amount, or ask a question about your spending."
+   "entries"->{val list=groundedEntries(text,result,labels);previews.value=list;if(list.isEmpty())draftMessage.value="Add an amount, like “250 coffee”."}
+   "ask"->answer.value=ledgerAnswer(text,result,ui.value.entries,labels,ui.value.budget)
+   else->draftMessage.value="Add an amount, like “250 coffee”."
   }
  }
- fun cancelDraft(){draftRevision++;drafts.dismiss();previews.value=emptyList();answer.value="";savedState["draft"]="";draft.value="";draftMessage.value="";drafts.update("")}
- fun savePreviews(){saveDraftEntries(previews.value)}
- fun saveDraftEntries(entries:List<Entry>,onSuccess:()->Unit={})=saveDraftBatch(entries,false,onSuccess)
- private fun saveDraftBatch(entries:List<Entry>,allowLikelyDuplicates:Boolean,onSuccess:()->Unit){
-  if(saving.value||entries.isEmpty())return
-  if(entries.any{it.amount<=0||it.title.isBlank()||runCatching{LocalDate.parse(it.date)}.isFailure}){draftMessage.value="Check the amount, description and date before saving.";return}
-  val list=entries.map{it.copy(status="posted")};val savedRevision=draftRevision
-  drafts.dismiss();saving.value=true
-  viewModelScope.launch{try{
-   withContext(Dispatchers.IO){store.saveAll(list,allowLikelyDuplicates)}
-   if(draftRevision==savedRevision)cancelDraft()
-   notice.value="${list.size} ${if(list.size==1)"entry" else "entries"} saved";onSuccess()
-  }catch(error:EntryDuplicateException){
-   requestDuplicateSave(error,retry={saveDraftBatch(list,true,onSuccess)},useExisting={
-    viewModelScope.launch{
-     if(draftRevision!=savedRevision){draftMessage.value="This draft changed. Check its entries before saving.";return@launch}
-     saving.value=true
-     val remaining=try{withContext(Dispatchers.IO){remainingAfterUsingExisting(list,error.conflicts,store.entries())}}
-      catch(_:Exception){draftMessage.value="The matching entries changed. Check this batch again before saving.";null}
-      finally{saving.value=false}
-     if(remaining!=null){
-      if(remaining.isEmpty()){if(draftRevision==savedRevision)cancelDraft();notice.value="Kept the existing entries";onSuccess()}
-      else saveDraftBatch(remaining,false,onSuccess)
-     }
-    }
-   })
-  }catch(_:Exception){draftMessage.value="Couldn’t save your entries. Please try again."}finally{saving.value=false}}
+ /**
+  * Saves every draft together. [separate] holds the indices the user has said are separate payments.
+  * Any other repeat, including one that arrived a moment ago, goes back to the screen unsaved.
+  */
+ internal fun saveDrafts(entries:List<Entry>,separate:Set<Int>,onRepeat:(List<Pair<Entry,EntryDuplicate>>)->Unit,onSaved:(List<Entry>)->Unit){
+  if(entries.isEmpty())return
+  val rows=entries.map{it.copy(status="posted")};val revision=draftRevision
+  change("Couldn’t save that. Please try again.",{undo->
+   if(draftRevision==revision)cancelDraft()
+   say(if(rows.size==1)"${inr(rows.single().amount)} saved" else "${rows.size} entries saved",undo);onSaved(rows)
+  },{onRepeat(it.conflicts)}){
+   try{store.saveAll(rows,false)}
+   catch(e:EntryDuplicateException){if(e.conflicts.all{(c,d)->!d.blocking&&rows.indexOfFirst{it===c} in separate})store.saveAll(rows,true)else throw e}
+  }
  }
 }

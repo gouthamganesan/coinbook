@@ -1,0 +1,112 @@
+package dev.goutham.chit
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
+
+/** Things only the activity can do. */
+internal class PhoneActions(val scan:()->Unit,val export:()->Unit,val alerts:()->Unit)
+
+private enum class Tab(val label:String,val icon:Int){TODAY("Today",R.drawable.ic_symbol_today),CHECK("Check",R.drawable.ic_symbol_inbox),MONTH("Month",R.drawable.ic_symbol_calendar)}
+
+@Composable internal fun PodhumApp(vm:ChitViewModel,phone:PhoneActions){
+ val ui by vm.ui.collectAsStateWithLifecycle();val notice by vm.notice.collectAsStateWithLifecycle();val request by vm.reviewRequest.collectAsStateWithLifecycle()
+ val processing by vm.engine.processing.collectAsStateWithLifecycle()
+ var tab by rememberSaveable{mutableStateOf(Tab.TODAY)};var dayText by rememberSaveable{mutableStateOf("")}
+ val today=LocalDate.now();val day=dayText.takeIf{it.isNotBlank()}?.let(LocalDate::parse)?.takeIf{it<=today}?:today
+ var page by rememberSaveable{mutableStateOf("")};var focus by rememberSaveable{mutableStateOf<String?>(null)}
+ // 0 is a new entry. Sheets hold IDs, so they always show the current row.
+ var editing by rememberSaveable{mutableStateOf<Long?>(null)};var splitting by rememberSaveable{mutableStateOf<Long?>(null)};var splitCategory by rememberSaveable{mutableStateOf<String?>(null)}
+ val snack=remember{SnackbarHostState()};val states=rememberSaveableStateHolder()
+ val showDay:(LocalDate)->Unit={dayText=if(it==today)"" else it.toString();tab=Tab.TODAY}
+
+ LaunchedEffect(page){vm.setDraftPageActive(page=="add")}
+ LaunchedEffect(notice){notice?.let{n->
+  val result=snack.showSnackbar(n.text,if(n.undo!=null)"Undo" else null,duration=if(n.undo!=null)SnackbarDuration.Long else SnackbarDuration.Short)
+  if(result==SnackbarResult.ActionPerformed)n.undo?.let(vm::undo)
+  if(vm.notice.value===n)vm.notice.value=null
+ }}
+ LaunchedEffect(request,ui.entries){ui.entries.firstOrNull{it.sourceId==request&&request!=null}?.let{e->
+  page="";editing=null;splitting=null
+  if(e.status=="review"){focus=e.sourceId;tab=Tab.CHECK}else{runCatching{LocalDate.parse(e.date)}.getOrNull()?.takeIf{it<=today}?.let(showDay);vm.say("${inr(e.amount)} is already counted")}
+  vm.consumeReviewRequest()
+ }}
+
+ PaperTheme(ui.theme,ui.categoryLabels){
+  val p=LocalPaper.current
+  BackHandler(page.isEmpty()&&(tab!=Tab.TODAY||day!=today)){if(tab!=Tab.TODAY)tab=Tab.TODAY else dayText=""}
+  Box(Modifier.fillMaxSize().background(p.sheet)){
+   Column(Modifier.fillMaxSize()){
+    Box(Modifier.weight(1f)){AnimatedContent(tab,transitionSpec={fadeIn(tween(160)) togetherWith fadeOut(tween(90)) using null},label="Tabs"){shown->states.SaveableStateProvider(shown.name){
+     if(!ui.loaded)Box(Modifier.fillMaxSize()){Board("")}
+     else when(shown){
+      Tab.TODAY->TodayScreen(ui,day,reading=readingLine(ui,processing),onDay=showDay,onEntry={if(it.status=="review"){focus=it.sourceId;tab=Tab.CHECK}else editing=it.id},onCheck={focus=null;tab=Tab.CHECK},onSettings={page="settings"},onMessages={page="messages"})
+      Tab.CHECK->CheckScreen(ui,vm,focus,onToday={showDay(today)},onSplit={e,c->splitCategory=c;splitting=e.id})
+      Tab.MONTH->MonthScreen(ui,onDay=showDay,onEntry={editing=it.id},onCheck={focus=null;tab=Tab.CHECK})
+     }
+    }}}
+    Column(Modifier.background(p.sheet)){
+     if(tab!=Tab.CHECK)Composer(if(tab==Tab.MONTH)"Ask about your spending" else "What did you spend?"){vm.cancelDraft();page="add"}
+     Tabs(tab,ui.entries.count{it.status=="review"}){focus=null;tab=it}
+    }
+   }
+   AnimatedContent(page,transitionSpec={
+    val rise=tween<androidx.compose.ui.unit.IntOffset>(240);(if(targetState.isEmpty())fadeIn(tween(1))else fadeIn(tween(160))+slideInVertically(rise){it/24}) togetherWith (fadeOut(tween(140))) using null
+   },label="Pages"){shown->when(shown){
+    ""->Unit
+    "add"->AddPage(ui,vm,onClose={vm.cancelDraft();page=""},onByHand={vm.cancelDraft();page="";editing=0L},onSaved={rows->page="";rows.firstOrNull()?.let{r->LocalDate.parse(r.date).let{showDay(if(it>today)today else it)}}},onEntry={editing=it.id})
+    else->SettingsPages(shown,ui,vm,phone,onOpen={page=it},onClose={page=if(shown=="settings")"" else "settings"},onEntry={editing=it.id})
+   }}
+   SnackbarHost(snack,Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding().padding(bottom=if(page.isEmpty())76.dp else 72.dp)){data->
+    Snackbar(data,Modifier.padding(horizontal=12.dp),shape=RoundedCornerShape(12.dp),containerColor=p.snack,contentColor=p.onSnack,actionColor=p.snackAction)
+   }
+  }
+  editing?.let{id->val entry=if(id==0L)remember(day){Entry(amount=0,title="",date=day.toString())}else ui.entries.firstOrNull{it.id==id}
+   if(entry==null){if(ui.loaded)LaunchedEffect(id){editing=null}}else key(id){EntrySheet(entry,ui,vm,onDismiss={editing=null},onSplit={editing=null;splitCategory=null;splitting=it.id})}}
+  splitting?.let{id->val entry=ui.entries.firstOrNull{it.id==id}
+   if(entry==null){if(ui.loaded)LaunchedEffect(id){splitting=null}}else key(id){SplitSheet(entry,ui,vm,firstCategory=splitCategory,onDismiss={splitting=null})}}
+ }
+}
+
+private fun readingLine(ui:UiState,processing:Boolean):String?=when{
+ processing&&ui.pending>0->"Reading ${ui.pending} bank ${if(ui.pending==1)"message" else "messages"}"
+ ui.errors>0->"${ui.errors} ${if(ui.errors==1)"message" else "messages"} couldn’t be read"
+ ui.pending>0&&ui.paused->"Reading is paused, ${ui.pending} waiting"
+ ui.pending>0->"${ui.pending} bank ${if(ui.pending==1)"message" else "messages"} waiting to be read"
+ else->null
+}
+
+@Composable private fun Composer(text:String,onClick:()->Unit){val p=LocalPaper.current
+ Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp).heightIn(min=56.dp),shape=RoundedCornerShape(28.dp),color=p.green,contentColor=p.onGreen){
+  Row(Modifier.padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){Symbol(R.drawable.ic_symbol_edit);Text(text,style=MaterialTheme.typography.bodyLarge)}
+ }
+}
+@Composable private fun Tabs(selected:Tab,waiting:Int,onSelect:(Tab)->Unit){val p=LocalPaper.current
+ Row(Modifier.fillMaxWidth().background(p.tint).navigationBarsPadding().padding(8.dp)){Tab.entries.forEach{t->val on=t==selected;val n=if(t==Tab.CHECK)waiting else 0
+  Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).selectable(on,role=Role.Tab){onSelect(t)}.semantics(mergeDescendants=true){if(n>0)contentDescription="Check, $n waiting"}.heightIn(min=56.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+   Box{
+    Box(Modifier.size(60.dp,32.dp).clip(RoundedCornerShape(16.dp)).background(if(on)p.green else p.tint),contentAlignment=Alignment.Center){Symbol(t.icon,tint=if(on)p.onGreen else p.quiet)}
+    if(n>0)Box(Modifier.align(Alignment.TopStart).offset(x=34.dp,y=(-3).dp)){CountBadge(n)}
+   }
+   Text(t.label,Modifier.padding(top=2.dp),color=if(on)p.ink else p.quiet,style=MaterialTheme.typography.bodySmall,fontWeight=FontWeight(if(on)600 else 400))
+  }
+ }}
+}
