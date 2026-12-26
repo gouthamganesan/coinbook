@@ -14,7 +14,7 @@ class CategorySuggestionsTest {
   val history=listOf(past("Sri Krishna Traders Chennai","health"),past("Swiggy","people"))
   assertEquals("health",chips(review("SRI KRISHNA TRADERS",category="groc"),history).first())
   assertEquals("people",chips(review("SWIGGY",category="eat"),history).first())
-  assertEquals("coffee",chips(review("BLUETOKAI"),listOf(past("Blue Tokai","coffee"))).first())
+  assertEquals("eat",chips(review("BLUETOKAI"),listOf(past("Blue Tokai","eat"))).first())
  }
  @Test fun countAndRecencyBothMatter(){
   assertEquals("groc",chips(review("Corner"),listOf(past("Corner","groc"),past("Corner","groc"),past("Corner","shop"))).first())
@@ -65,8 +65,8 @@ class CategorySuggestionsTest {
   for(name in listOf("Murugan Stores","Sri Krishna Traders","Kumar Pharmacy","Uncertain transaction"))assertNotEquals(name,"people",chips(review(name)).first())
  }
  @Test fun habitsForAmountAndHourShapeUnknownPayees(){
-  val history=(1..9).flatMap{listOf(past("Tokai","coffee","2026-11-0$it",20000,time="08:30"),past("Mess","eat","2026-11-0$it",22000,time="13:00"),past("Landlord Zed","rent","2026-11-0$it",1500000,time="10:00"))}
-  assertEquals("coffee",chips(review("Zyxco Enterprises",amount=20000,time="08:40"),history).first());assertEquals("eat",chips(review("Zyxco Enterprises",amount=21000,time="13:10"),history).first())
+  val history=(1..9).flatMap{listOf(past("Tokai","ride","2026-11-0$it",20000,time="08:30"),past("Mess","eat","2026-11-0$it",22000,time="13:00"),past("Landlord Zed","rent","2026-11-0$it",1500000,time="10:00"))}
+  assertEquals("ride",chips(review("Zyxco Enterprises",amount=20000,time="08:40"),history).first());assertEquals("eat",chips(review("Zyxco Enterprises",amount=21000,time="13:10"),history).first())
   assertEquals("rent",chips(review("Zyxco Enterprises",amount=1450000,time="10:20"),history).first())
  }
  @Test fun differentMessagesGetDifferentChips(){

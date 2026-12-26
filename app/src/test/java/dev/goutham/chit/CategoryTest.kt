@@ -36,9 +36,20 @@ class CategoryStoreTest {
  @Test fun categoryValidationRejectsDuplicatesInvalidNamesAndDefaultRename(){
   LedgerStore(RuntimeEnvironment.getApplication()).use{store->
    store.addCategory("Team meals")
-   for(name in listOf(" team MEALS ","COFFEE"," ","x".repeat(41)))assertThrows(IllegalArgumentException::class.java){store.addCategory(name)}
+   for(name in listOf(" team MEALS ","GROCERIES"," ","x".repeat(41)))assertThrows(IllegalArgumentException::class.java){store.addCategory(name)}
    assertThrows(IllegalStateException::class.java){store.renameCategory("eat","Food")}
    assertEquals("Food & dining",store.categoryMap()["eat"])
+  }
+ }
+ @Test fun coffeeMovesIntoFoodWithoutChangingAnythingElse(){
+  val app=RuntimeEnvironment.getApplication()
+  legacyLedgerDatabase(app,4).use{db->
+   db.execSQL("INSERT INTO categories VALUES ('custom:c','Coffee beans','coffee beans',1)")
+   for((title,category) in listOf("Blue Tokai" to "coffee","Mess" to "eat","Beans" to "custom:c"))db.execSQL("INSERT INTO entries (amount,title,category,direction,day,status,source,sender,note) VALUES (25000,?,?,'out','2026-11-10','posted','src','snd','n')",arrayOf(title,category))
+  }
+  LedgerStore(app).use{store->
+   assertEquals(mapOf("Blue Tokai" to "eat","Mess" to "eat","Beans" to "custom:c"),store.entries().associate{it.title to it.category});assertTrue(store.entries().all{it.amount==25000L&&it.status=="posted"&&it.note=="n"&&it.date=="2026-11-10"})
+   assertFalse("coffee" in store.categoryMap());assertEquals("Food & dining",store.categoryMap()["eat"]);assertEquals(categories.size+1,store.categoryMap().size)
   }
  }
  @Test fun versionTwoMigrationHintsOnlyUnconfirmedOtherMerchants(){

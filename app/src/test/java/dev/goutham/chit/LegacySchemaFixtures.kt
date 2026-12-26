@@ -13,7 +13,7 @@ internal fun legacyLedgerDatabase(context:Context,version:Int):SQLiteDatabase {
  db.execSQL("CREATE INDEX entries_day ON entries(day,status)")
  if(version>=3){
   db.execSQL("CREATE TABLE categories (id TEXT PRIMARY KEY,name TEXT NOT NULL,name_key TEXT NOT NULL UNIQUE,custom INTEGER NOT NULL CHECK(custom IN (0,1)))")
-  for((id,name) in categories)db.execSQL("INSERT INTO categories VALUES (?,?,?,0)",arrayOf(id,name,name.lowercase(java.util.Locale.ROOT)))
+  for((id,name) in mapOf("coffee" to "Coffee")+categories)db.execSQL("INSERT INTO categories VALUES (?,?,?,0)",arrayOf(id,name,name.lowercase(java.util.Locale.ROOT)))
  }
  if(version>=4)for(column in listOf("transaction_time TEXT","payment_method TEXT NOT NULL DEFAULT ''","transaction_ref TEXT NOT NULL DEFAULT ''","details TEXT NOT NULL DEFAULT ''"))db.execSQL("ALTER TABLE entries ADD COLUMN $column")
  db.version=version

@@ -60,7 +60,7 @@ class LedgerSplitTest {
  @Test fun resplitFromEitherPartKeepsOriginalValuesAndEachStatus(){
   val original=add(bank);store.split(original.id,food,soap);store.save(parts()[1].copy(status="excluded"));val id=parts()[0].splitId
   for(part in 0..1){
-   store.split(parts()[part].id,SplitPart(1L+part,"Tea","coffee"),SplitPart(100000L-part,"Friend","people"))
+   store.split(parts()[part].id,SplitPart(1L+part,"Tea","eat"),SplitPart(100000L-part,"Friend","people"))
    val (a,b)=parts();assertEquals(2,store.entries().size);assertEquals(original.id,a.id)
    assertEquals(listOf(1L+part,100000L-part),listOf(a.amount,b.amount));assertEquals(listOf("Tea","Friend"),listOf(a.title,b.title));assertEquals(listOf("posted","excluded"),listOf(a.status,b.status))
    for(e in listOf(a,b)){assertEquals(id,e.splitId);assertEquals(100001L,e.splitTotal);assertEquals("Star Bazaar",e.splitTitle);assertEquals("groc",e.splitCategory)}
@@ -175,7 +175,7 @@ class LedgerSplitTest {
    fun old(id:Long,amount:Long,title:String,category:String,direction:String,day:String,status:String,source:String?)=Entry(id,amount,title,category,direction,day,status,source,"text","from","n")
    val star=old(3,100001,"Star Bazaar","groc","out","2026-11-03","posted","sms:b").copy(occurredAt=777)
    assertEquals("v$version",listOf(if(version>=4)star.copy(transactionTime="18:45",paymentMethod="UPI",transactionRef="REF12345",details="d")else star,old(5,1,"Paisa","other","in","2026-11-04","review",null),old(8,25050,"Import","eat","out","2026-10-01","posted","import:x"),old(9,33333,"Old","rent","out","2025-01-31","excluded","legacy:L:1")),upgraded)
-   assertEquals(5,store.readableDatabase.version);assertEquals("750000",store.readSetting("budget"));assertEquals("sms:b",store.next()?.id);assertEquals(fresh,schema(store.readableDatabase))
+   assertEquals(6,store.readableDatabase.version);assertEquals("750000",store.readSetting("budget"));assertEquals("sms:b",store.next()?.id);assertEquals(fresh,schema(store.readableDatabase))
    store.split(3,food,soap);store.join(parts()[0].splitId!!);assertEquals(upgraded,store.entries().sortedBy{it.id})
   }
  }

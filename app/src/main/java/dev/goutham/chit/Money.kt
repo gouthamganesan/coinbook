@@ -54,8 +54,9 @@ internal fun ledgerAnswer(text:String,query:org.json.JSONObject,entries:List<Ent
  val until=when(period){"yesterday"->today;"last_month"->today.withDayOfMonth(1);else->today.plusDays(1)}
  val wanted=query.optJSONArray("categories")?.let{a->(0 until a.length()).map{resolveCategory(a.optString(it),labels)}.filter{it!="other"||a.length()==1}}.orEmpty().distinct()
  val merchant=query.optString("merchant").take(100).takeUnless{it.equals("null",true)}.orEmpty();val income=query.optString("direction")=="in"
- val hits=sortEntriesByChronology(entries.filter{it.status=="posted"&&(it.direction=="in")==income&&it.date>=from.toString()&&it.date<until.toString()&&(wanted.isEmpty()||it.category in wanted)&&(merchant.isBlank()||it.title.contains(merchant,true))})
- val on=when{merchant.isNotBlank()->" at $merchant";wanted.isNotEmpty()->" on "+wanted.joinToString(" and "){(labels[it]?:"Other").lowercase()};else->""}
+ val coffeeOnly=wanted==listOf("eat")&&merchant.isBlank()&&(asksAboutCoffee(text)||query.optJSONArray("categories")?.optString(0).equals("coffee",true))
+ val hits=sortEntriesByChronology(entries.filter{it.status=="posted"&&(it.direction=="in")==income&&it.date>=from.toString()&&it.date<until.toString()&&(wanted.isEmpty()||it.category in wanted)&&(merchant.isBlank()||it.title.contains(merchant,true))&&(!coffeeOnly||isCoffee(it))})
+ val on=when{merchant.isNotBlank()->" at $merchant";coffeeOnly->" on coffee";wanted.isNotEmpty()->" on "+wanted.joinToString(" and "){(labels[it]?:"Other").lowercase()};else->""}
  val span=when(period){"today"->"today";"yesterday"->"yesterday";"week"->"this week";"last_month"->"last month";"all"->"in all your records";else->"this month"}
  val count="${hits.size} ${if(hits.size==1)"payment" else "payments"}"
  return when{

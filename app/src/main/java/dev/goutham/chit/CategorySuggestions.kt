@@ -8,13 +8,19 @@ import kotlin.math.*
 private class SpendWords(val id:String,brands:String,shortBrands:String,words:String){
  val brand=Regex("(?i)\\b(?:(?:$brands)\\w*|(?:$shortBrands)\\b)");val word=Regex("(?i)\\b(?:$words)\\b")
 }
+private const val COFFEE_BRANDS="blue\\s?tokai|third\\s?wave|starbucks|cafe\\s+coffee\\s+day|chaayos|chai\\s?point|costa\\s+coffee|tim\\s+hortons"
+private const val COFFEE_SHORT="ccd|barista|subko|araku"
+private const val COFFEE_WORDS="coffees?|latte|cappuccino|espresso|kaapi|chai|teas?|cafe"
+private val coffee=Regex("(?i)\\b(?:(?:$COFFEE_BRANDS)\\w*|(?:$COFFEE_SHORT|$COFFEE_WORDS)\\b)")
+/** Coffee is part of Food & dining, but people still ask about it by name. */
+internal fun asksAboutCoffee(text:String)=Regex("(?i)\\bcoffees?\\b").containsMatchIn(text)
+internal fun isCoffee(e:Entry)=e.category=="eat"&&(coffee.containsMatchIn(e.title)||coffee.containsMatchIn(e.details)||e.sourceId.isNullOrBlank()&&coffee.containsMatchIn(e.source)&&moneyEvidence(e.source,true).size<2)
 /** Order settles overlaps: "petrol for auto" is fuel, "restaurant bill" is food, "Swiggy Instamart" is groceries. */
 private val spendWords=listOf(
  SpendWords("fuel","indian\\s?oil|iocl|bpcl|hpcl|bharat\\s?petroleum|hindustan\\s?petroleum|nayara","hp(?!\\s+(?:laptop|printer|ink|store|world|india|gas)\\b)|shell","petrol|diesel|fuel|petroleum|cng|filling\\s+station"),
  SpendWords("park","park\\s?plus","parkmate","parking|valet"),
  SpendWords("groc","big\\s?basket|bbnow|zepto|blinkit|grofers|(?:swiggy\\s?)?instamart|jio\\s?mart|avenue\\s+supermart|reliance\\s+(?:fresh|smart)|nilgiris|ratnadeep|licious|country\\s+delight|milkbasket|freshtohome|amazon\\s?fresh|metro\\s+(?:cash|wholesale)|star\\s+bazaar","d\\s?mart|aavin|spencers","grocer(?:y|ies)|vegetables?|veggies|fruits?|milk|supermarket|provisions?|kirana|ration|eggs|bread"),
- SpendWords("coffee","blue\\s?tokai|third\\s?wave|starbucks|cafe\\s+coffee\\s+day|chaayos|chai\\s?point|costa\\s+coffee|tim\\s+hortons","ccd|barista|subko|araku","coffees?|latte|cappuccino|espresso|kaapi|chai|teas?|cafe"),
- SpendWords("eat","swiggy|zomato|eatclub|eatsure|domino|mcdonald|burger\\s?king|pizza\\s?hut|sangeetha|saravana\\s+bhav|murugan\\s+idli|adyar\\s+ananda|haldiram|faasos|behrouz|uber\\s?eats|barbeque\\s+nation","a2b|kfc|subway","lunch|dinner|breakfast|brunch|food|foods|dining|eating\\s+out|snacks?|drinks|biryani|dosas?|idlis?|parotta|restaurants?|sweets?|bakery|bakers|juice|ice\\s?cream|pizza|burgers?|meals?|thali|dhaba|canteen|tiffin"),
+ SpendWords("eat","$COFFEE_BRANDS|swiggy|zomato|eatclub|eatsure|domino|mcdonald|burger\\s?king|pizza\\s?hut|sangeetha|saravana\\s+bhav|murugan\\s+idli|adyar\\s+ananda|haldiram|faasos|behrouz|uber\\s?eats|barbeque\\s+nation","$COFFEE_SHORT|a2b|kfc|subway","$COFFEE_WORDS|lunch|dinner|breakfast|brunch|food|foods|dining|eating\\s+out|snacks?|drinks|biryani|dosas?|idlis?|parotta|restaurants?|sweets?|bakery|bakers|juice|ice\\s?cream|pizza|burgers?|meals?|thali|dhaba|canteen|tiffin"),
  SpendWords("ride","uber(?!\\s?eats)|olacabs|rapido|namma\\s?yatri|irctc|redbus|makemytrip|goibibo|cleartrip|air\\s?india|blusmart|fastag|abhibus|tnstc|ksrtc","ola|ixigo|indigo|yulu|mtc|bmtc|cmrl|dmrc|bmrcl","auto(?![\\s-]?(?:pay|debit|care|parts|mobiles?|renew(?:al)?)\\b)|cabs?|taxi|bus|train|flights?|toll|rickshaw|travel|transport|metro(?!\\s+(?:cash|wholesale|shoes?|shop|brands)\\b)"),
  SpendWords("health","apollo(?!\\s?tyre)|medplus|pharmeasy|netmeds|practo|cult\\s?fit|fortis|kauvery|lenskart|thyrocare","(?:tata\\s?)?1mg","medicines?|medicals?|pharmac(?:y|ies)|chemists?|doctor|hospitals?|clinics?|dentist|dental|diagnostics?|gym"),
  SpendWords("rent","nobroker|nestaway","housing","rent|landlord"),
@@ -106,7 +112,7 @@ internal class CategoryHistory(history:List<Entry>){
 }
 /** Weak starting guesses for a new ledger: usual rupee amount, then the hours it usually happens. */
 private class Usual(val rupees:Double,vararg val hours:Int)
-private val usualSpend=linkedMapOf("coffee" to Usual(180.0,7,8,9,10,16,17),"eat" to Usual(350.0,12,13,14,19,20,21,22),"ride" to Usual(170.0,8,9,10,17,18,19),"park" to Usual(40.0,11,12,17,18,19),"groc" to Usual(700.0,9,10,18,19,20),"fuel" to Usual(900.0,8,9,18,19),"health" to Usual(500.0,10,11,18,19),"fun" to Usual(650.0,18,19,20,21,22),"bill" to Usual(1000.0,10,11,12),"shop" to Usual(2000.0,14,15,16,17,21),"people" to Usual(1500.0),"rent" to Usual(18000.0,9,10,11))
+private val usualSpend=linkedMapOf("eat" to Usual(300.0,8,9,12,13,14,19,20,21,22),"ride" to Usual(170.0,8,9,10,17,18,19),"park" to Usual(40.0,11,12,17,18,19),"groc" to Usual(700.0,9,10,18,19,20),"fuel" to Usual(900.0,8,9,18,19),"health" to Usual(500.0,10,11,18,19),"fun" to Usual(650.0,18,19,20,21,22),"bill" to Usual(1000.0,10,11,12),"shop" to Usual(2000.0,14,15,16,17,21),"people" to Usual(1500.0),"rent" to Usual(18000.0,9,10,11))
 private val usualIncome=linkedMapOf("refund" to Usual(600.0),"people" to Usual(1200.0),"income" to Usual(6000.0),"salary" to Usual(60000.0))
 private fun closeness(a:Double,b:Double)=exp(-abs(ln(maxOf(a,1.0)/maxOf(b,1.0))))
 private val labelNoise=setOf("and","the","for","with","other","misc","new","all")

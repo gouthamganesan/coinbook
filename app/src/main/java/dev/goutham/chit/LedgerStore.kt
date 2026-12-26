@@ -11,7 +11,7 @@ class LedgerUndo internal constructor(before:List<Entry>,after:List<Entry>) {
  internal val changes:List<Pair<Entry?,Entry?>>
  init{val old=before.associateBy{it.id};val new=after.associateBy{it.id};changes=(old.keys+new.keys).map{old[it] to new[it]}.filter{it.first!=it.second}}
 }
-class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,5) {
+class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,6) {
  val revision=MutableStateFlow(0)
  override fun onConfigure(db:SQLiteDatabase){db.setForeignKeyConstraintsEnabled(true);db.enableWriteAheadLogging()}
  override fun onCreate(db:SQLiteDatabase){
@@ -45,6 +45,12 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,5) {
    db.execSQL("ALTER TABLE entries ADD COLUMN split_total INTEGER")
    db.execSQL("ALTER TABLE entries ADD COLUMN split_title TEXT")
    db.execSQL("ALTER TABLE entries ADD COLUMN split_category TEXT")
+  }
+  if(oldVersion<6){
+   // Coffee became part of Food & dining. Only the label moves.
+   db.execSQL("UPDATE entries SET category='eat' WHERE category='coffee'")
+   db.execSQL("UPDATE entries SET split_category='eat' WHERE split_category='coffee'")
+   db.execSQL("DELETE FROM categories WHERE id='coffee' AND custom=0")
   }
  }
  private fun createCategories(db:SQLiteDatabase){
@@ -223,7 +229,7 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,5) {
  fun migrate(raw:String){
   val root=JSONObject(raw);val ledger=root.optString("ledger").takeIf{it!="null" && it.isNotBlank()}?.let{JSONObject(it)}
   val db=writableDatabase;db.beginTransaction();try{
-   if(ledger!=null){for(key in listOf("L","R")){val a=ledger.optJSONArray(key)?:continue;for(i in 0 until a.length()){val o=a.getJSONObject(i);val amt=amountPaise(o.optString("amt"))?:continue;val date=runCatching{java.time.Instant.parse(o.optString("d")).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()}.getOrElse{java.time.LocalDate.now().toString()};db.insertWithOnConflict("entries",null,values(Entry(amount=amt,title=o.optString("title","Imported entry"),category=o.optString("cat","other"),direction=if(o.optString("type")=="in")"in" else "out",date=date,status=if(key=="R")"review" else "posted",sourceId="legacy:$key:${o.optString("id",i.toString())}",source=o.optString("raw"),note="Imported from previous Chit",occurredAt=runCatching{java.time.Instant.parse(o.optString("d")).toEpochMilli()}.getOrNull())),SQLiteDatabase.CONFLICT_IGNORE)}}
+   if(ledger!=null){for(key in listOf("L","R")){val a=ledger.optJSONArray(key)?:continue;for(i in 0 until a.length()){val o=a.getJSONObject(i);val amt=amountPaise(o.optString("amt"))?:continue;val date=runCatching{java.time.Instant.parse(o.optString("d")).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()}.getOrElse{java.time.LocalDate.now().toString()};db.insertWithOnConflict("entries",null,values(Entry(amount=amt,title=o.optString("title","Imported entry"),category=o.optString("cat","other").let{if(it=="coffee")"eat" else it},direction=if(o.optString("type")=="in")"in" else "out",date=date,status=if(key=="R")"review" else "posted",sourceId="legacy:$key:${o.optString("id",i.toString())}",source=o.optString("raw"),note="Imported from previous Chit",occurredAt=runCatching{java.time.Instant.parse(o.optString("d")).toEpochMilli()}.getOrNull())),SQLiteDatabase.CONFLICT_IGNORE)}}
     amountPaise(ledger.optString("budget"))?.let{setting("budget",it.toString())}
    }
    val theme=root.optString("theme");if(theme in listOf("dark","light","system"))setting("theme",theme)

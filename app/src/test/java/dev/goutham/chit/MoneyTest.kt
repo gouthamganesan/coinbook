@@ -44,10 +44,11 @@ class MoneyTest {
   for(q in listOf("how much on coffee this month?","biggest payment last month?","how much is left?","what did I spend yesterday?"))assertFalse(q,unanswerable(q))
  }
  @Test fun answersAddUpOnlyWhatMatches(){
-  val rows=listOf(e(250,"2026-12-26",cat="coffee",title="Blue Tokai"),e(300,"2026-12-02",cat="coffee"),e(900,"2026-11-20",cat="coffee"),e(400,"2026-12-26",cat="coffee",status="review"),e(5000,"2026-12-01",dir="in",cat="salary"))
+  val rows=listOf(e(250,"2026-12-26",cat="eat",title="Blue Tokai"),e(300,"2026-12-02",cat="eat",title="Filter coffee"),e(900,"2026-11-20",cat="eat",title="Third Wave"),e(280,"2026-12-03",cat="eat",title="Mess"),e(400,"2026-12-26",cat="eat",status="review"),e(5000,"2026-12-01",dir="in",cat="salary"))
   fun ask(t:String,q:String)=ledgerAnswer(t,JSONObject(q),rows,categories,3_000_000,today)
   assertEquals("₹550",ask("how much on coffee this month?","""{"metric":"sum","period":"month","categories":["coffee"],"direction":"out"}""").value)
   assertEquals("spent on coffee this month, 2 payments",ask("","""{"metric":"sum","period":"month","categories":["coffee"]}""").label)
+  assertEquals("food still means all of it","₹830",ask("how much on food?","""{"metric":"sum","period":"month","categories":["eat"]}""").value)
   // The words win over a model that has no "last month" option.
   assertEquals("₹900",ask("coffee last month?","""{"metric":"sum","period":"month","categories":["coffee"]}""").value)
   assertEquals("₹250",ask("at blue tokai?","""{"metric":"sum","period":"month","merchant":"blue tokai"}""").value)

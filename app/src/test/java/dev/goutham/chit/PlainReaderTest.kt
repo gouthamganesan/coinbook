@@ -25,8 +25,8 @@ class PlainReaderTest {
   val cats=o.getJSONArray("categories");return "${o.getString("metric")} ${o.getString("period")} ${(0 until cats.length()).map(cats::getString)} '${o.getString("merchant")}' ${o.getString("direction")}"
  }
  @Test fun everydayEntries(){
-  check("250 coffee at Blue Tokai","250.0 Blue Tokai coffee out 11-10")
-  check("250 coffee at blue tokai","250.0 Blue Tokai coffee out 11-10")
+  check("250 coffee at Blue Tokai","250.0 Blue Tokai eat out 11-10")
+  check("250 coffee at blue tokai","250.0 Blue Tokai eat out 11-10")
   check("90 auto and 140 lunch yesterday","90.0 Auto ride out 11-09","140.0 Lunch eat out 11-09")
   check("salary 85k","85000.0 Salary salary in 11-10")
   check("paid 1,200 to murugan on 3 nov","1200.0 Murugan people out 11-03")
@@ -36,7 +36,7 @@ class PlainReaderTest {
   check("swiggy 340","340.0 Swiggy eat out 11-10")
   check("paid 5000 for diwali gifts","5000.0 Diwali Gifts shop out 11-10")
   check("1.5 lakh rent","150000.0 Rent rent out 11-10")
-  check("250rs coffee","250.0 Coffee coffee out 11-10")
+  check("250rs coffee","250.0 Coffee eat out 11-10")
   check("450 uber to airport","450.0 Uber ride out 11-10")
   check("credit card bill 5000","5000.0 Credit Card Bill bill out 11-10")
  }
@@ -53,15 +53,15 @@ class PlainReaderTest {
   check("auto 90 lunch 140","90.0 Auto ride out 11-10","140.0 Lunch eat out 11-10")
   check("paid 90 auto 140 lunch","90.0 Auto ride out 11-10","140.0 Lunch eat out 11-10")
   check("auto 90, lunch 140 and parking 40","90.0 Auto ride out 11-10","140.0 Lunch eat out 11-10","40.0 Parking park out 11-10")
-  check("200 lunch + 50 tea","200.0 Lunch eat out 11-10","50.0 Tea coffee out 11-10")
-  check("lunch and coffee 300","300.0 Lunch And Coffee coffee out 11-10")
+  check("200 lunch + 50 tea","200.0 Lunch eat out 11-10","50.0 Tea eat out 11-10")
+  check("lunch and coffee 300","300.0 Lunch And Coffee eat out 11-10")
   check("2000 at Marks and Spencer","2000.0 Marks And Spencer other out 11-10")
-  check("60 parking\n250 coffee","60.0 Parking park out 11-10","250.0 Coffee coffee out 11-10")
+  check("60 parking\n250 coffee","60.0 Parking park out 11-10","250.0 Coffee eat out 11-10")
  }
  @Test fun datesBelongToTheirSegmentOrAreShared(){
   check("90 auto yesterday, 140 lunch today","90.0 Auto ride out 11-09","140.0 Lunch eat out 11-10")
   check("yesterday 90 auto, 140 lunch","90.0 Auto ride out 11-09","140.0 Lunch eat out 11-09")
-  check("250 coffee, yesterday","250.0 Coffee coffee out 11-09")
+  check("250 coffee, yesterday","250.0 Coffee eat out 11-09")
   check("3 nov rent 12000\n5 nov petrol 800","12000.0 Rent rent out 11-03","800.0 Petrol fuel out 11-05")
   check("rent 12000 on November 3, 2026 and 90 auto","12000.0 Rent rent out 11-03","90.0 Auto ride out 11-03")
   check("450 dinner on friday","450.0 Dinner eat out 11-06")
@@ -72,11 +72,11 @@ class PlainReaderTest {
   for(text in listOf("12000 rent on the 3rd","600 dinner last night")){val e=one(text);assertEquals(today.toString(),e.date);assertTrue(e.note,e.note.contains("confirm date"));assertFalse(e.title,Regex("\\d|Night").containsMatchIn(e.title))}
  }
  @Test fun numbersThatAreNotMoney(){
-  check("250 coffee at 6","250.0 Coffee coffee out 11-10");check("coffee at 6.30pm 250","250.0 Coffee coffee out 11-10")
-  check("2 coffees 250","250.0 2 Coffees coffee out 11-10");check("dinner for 4 1800","1800.0 Dinner eat out 11-10")
+  check("250 coffee at 6","250.0 Coffee eat out 11-10");check("coffee at 6.30pm 250","250.0 Coffee eat out 11-10")
+  check("2 coffees 250","250.0 2 Coffees eat out 11-10");check("dinner for 4 1800","1800.0 Dinner eat out 11-10")
   check("120 at A2B","120.0 A2B eat out 11-10");check("2 kg tomatoes 80","80.0 2 Kg Tomatoes other out 11-10")
-  check("insurance 2026 5000","5000.0 Insurance 2026 bill out 11-10");check("2 coffee and 1 tea 60","60.0 2 Coffee And 1 Tea coffee out 11-10")
-  check("5 chai","5.0 Chai coffee out 11-10")
+  check("insurance 2026 5000","5000.0 Insurance 2026 bill out 11-10");check("2 coffee and 1 tea 60","60.0 2 Coffee And 1 Tea eat out 11-10")
+  check("5 chai","5.0 Chai eat out 11-10")
   val timed=one("lunch 140 at 1:15 pm");assertEquals(14000L,timed.amount);assertEquals("13:15",timed.transactionTime);assertEquals("Lunch",timed.title)
   assertEquals("18:45",one("3 nov 18:45 coffee 250").transactionTime)
   for(text in listOf("","   ","coffee","coffee at 6","meeting at 5pm","on 3 nov","paid USD 20","20 dollars","3 days ago","your otp is 482913"))assertNull(text,read(text))
@@ -101,18 +101,18 @@ class PlainReaderTest {
   assertNull(read("Payment of Rs 500 from A/c XX12 failed, not debited"))
  }
  @Test fun questions(){
-  assertEquals("sum month [coffee] '' out",ask("how much on coffee this month?"))
+  assertEquals("sum month [eat] '' out",ask("how much on coffee this month?"))
   assertEquals("biggest last_month [] '' out",ask("biggest payment last month?"))
   assertEquals("left month [] '' out",ask("how much is left?"))
   assertEquals("count week [] 'Uber' out",ask("how many payments to Uber this week?"))
   assertEquals("sum month [] 'Blue Tokai' out",ask("how much at blue tokai"))
   assertEquals("sum month [] 'Murugan K' out",ask("how much did I pay murugan?"))
-  assertEquals("sum month [eat, coffee, groc] '' out",ask("how much did I spend on food this month?"))
+  assertEquals("sum month [eat, groc] '' out",ask("how much did I spend on food this month?"))
   assertEquals("sum today [] '' out",ask("what did I spend today?"));assertEquals("sum yesterday [] '' out",ask("spent yesterday?"))
   assertEquals("sum month [salary] '' in",ask("how much salary did I get this month?"))
   assertEquals("sum all [rent] '' out",ask("how much rent have I paid all time?"))
   assertEquals("sum month [] '' in",ask("how much did I earn this month?"));assertEquals("left month [] '' out",ask("how much can I spend?"))
-  assertEquals("sum week [] '' out",ask("total spent this week"));assertEquals("sum month [coffee] '' out",ask("coffee this month?"))
+  assertEquals("sum week [] '' out",ask("total spent this week"));assertEquals("sum month [eat] '' out",ask("coffee this month?"))
   assertEquals("sum month [custom:1] '' out",ask("how much on board games?",categories+("custom:1" to "Board games")).replace(", fun",""))
   assertEquals("sum month [] 'Uber' out",ask("how much on uber?",known=listOf("Uber India","Uber Trip")))
  }

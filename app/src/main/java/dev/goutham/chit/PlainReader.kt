@@ -188,7 +188,7 @@ private fun question(text:String,labels:Map<String,String>,payees:List<String>,t
  val merchant=askedPayee(t,labels,payees);var rest=merchant?.let{(shown,found)->found.replace(t," ")}?:t
  val customs=labels.keys.filter{it !in categories&&labelMatch(labels.getValue(it),labelWords(rest))==1.0}
  val dining=has("\\bfood\\s*(?:&|and)\\s*dining\\b",rest)
- val asked=(customs+(if(has("\\bfoods?\\b",rest)&&!dining)listOf("eat","coffee","groc")else emptyList())+spendCategories(rest,brands=false)+incomeCategories(rest).filter{it!="income"}+labels.keys.filter{it in categories&&it!="other"&&it!="income"&&labelMatch(labels.getValue(it),labelWords(rest))==1.0}).filter{it in labels}.distinct()
+ val asked=(customs+(if(has("\\bfoods?\\b",rest)&&!dining)listOf("eat","groc")else emptyList())+spendCategories(rest,brands=false)+incomeCategories(rest).filter{it!="income"}+labels.keys.filter{it in categories&&it!="other"&&it!="income"&&labelMatch(labels.getValue(it),labelWords(rest))==1.0}).filter{it in labels}.distinct()
  // Asking about a brand that is not in the ledger must not answer for its whole category.
  if(merchant==null&&mentionsBrand(rest))return null
  rest=blankSpendWords(rest)

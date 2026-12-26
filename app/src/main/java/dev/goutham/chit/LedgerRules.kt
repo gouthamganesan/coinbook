@@ -11,7 +11,7 @@ data class Entry(val id:Long=0,val amount:Long,val title:String,val category:Str
 val Entry.paid:Long get()=splitTotal?:amount
 data class SplitPart(val amount:Long,val title:String,val category:String)
 data class Sms(val id:String,val body:String,val sender:String,val timestamp:Long)
-val categories=linkedMapOf("coffee" to "Coffee", "eat" to "Food & dining", "groc" to "Groceries", "ride" to "Transport", "fuel" to "Fuel", "park" to "Parking", "rent" to "Rent", "bill" to "Bills", "fun" to "Fun", "shop" to "Shopping", "health" to "Health", "people" to "People", "salary" to "Salary", "refund" to "Refund", "income" to "Income", "other" to "Other")
+val categories=linkedMapOf("eat" to "Food & dining", "groc" to "Groceries", "ride" to "Transport", "fuel" to "Fuel", "park" to "Parking", "rent" to "Rent", "bill" to "Bills", "fun" to "Fun", "shop" to "Shopping", "health" to "Health", "people" to "People", "salary" to "Salary", "refund" to "Refund", "income" to "Income", "other" to "Other")
 internal fun amountPaise(s:String):Long?=try { s.replace(",", "").trim().toBigDecimal().multiply(BigDecimal(100)).longValueExact().takeIf{it>0 && it<=100_000_000_000L} } catch(_:Exception){null}
 internal fun moneyEvidence(text:String, typed:Boolean=false):List<MoneyEvidence> {
  val regex=if(typed) Regex("(?i)(?:₹|\\bINR\\s*|\\bRs\\.?\\s*)?([0-9][0-9,]*(?:\\.[0-9]{1,2})?)(?![0-9]|\\.[0-9])(?:\\s*(k|lakhs?|lacs?)\\b)?") else Regex("(?i)(?:₹|\\bINR\\.?|\\bRs\\.?)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)(?![0-9]|\\.[0-9])")
@@ -43,7 +43,7 @@ internal fun resolveCategory(value:String, available:Map<String,String> = catego
  val key=value.trim()
  available.keys.firstOrNull{it.equals(key,true)}?.let{return it}
  available.entries.firstOrNull{it.value.equals(key,true)}?.let{return it.key}
- val alias=when(key.lowercase(Locale.ROOT)){"food","dining","food & dining","food_and_dining","snacks","snack","restaurant","restaurants","eating_out","eating out"->"eat";"grocery","groceries"->"groc";"transport","transportation","travel"->"ride";"medical","healthcare","pharmacy"->"health";else->"other"}
+ val alias=when(key.lowercase(Locale.ROOT)){"food","dining","coffee","tea","cafe","food & dining","food_and_dining","snacks","snack","restaurant","restaurants","eating_out","eating out"->"eat";"grocery","groceries"->"groc";"transport","transportation","travel"->"ride";"medical","healthcare","pharmacy"->"health";else->"other"}
  return alias.takeIf{it in available}?:"other"
 }
 /** Use only unambiguous merchant words, never infer a business from a person's name. */
