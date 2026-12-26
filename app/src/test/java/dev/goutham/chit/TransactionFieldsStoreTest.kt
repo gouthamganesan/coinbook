@@ -26,13 +26,13 @@ class TransactionFieldsStoreTest {
    assertEquals("Team lunches",store.categoryMap()[custom]);assertEquals("750000",store.readSetting("budget"))
   }
  }
- @Test fun exactImportsAreIdempotentAndNewRowsCommitAtomically(){
-  LedgerStore(RuntimeEnvironment.getApplication()).use{store->
-   val first=Entry(amount=25050,title="Coffee",sourceId="import:one")
-   assertEquals(1,store.saveNewImports(listOf(first)));assertEquals(0,store.saveNewImports(listOf(first.copy(title="Changed model wording"))))
-   assertThrows(android.database.sqlite.SQLiteConstraintException::class.java){store.saveNewImports(listOf(Entry(amount=50000,title="Valid",sourceId="import:two"),Entry(amount=0,title="Invalid",sourceId="import:three")))}
-   assertEquals(1,store.entries().size);assertEquals("Coffee",store.entries().single().title)
-   assertEquals(1,store.saveNewImports(listOf(first,Entry(amount=50000,title="New",sourceId="import:two"))));assertEquals(2,store.entries().size)
+ @Test fun oldImportedRowsSurviveTheUpgradeAndStayUsable(){
+  val app=RuntimeEnvironment.getApplication()
+  legacyLedgerDatabase(app,4).use{db->db.execSQL("INSERT INTO entries (id,amount,title,category,direction,day,status,source_id,source,sender,note,transaction_ref) VALUES (9,25050,'Coffee','coffee','out','2026-11-03','posted','import:one','03/11/2026 Coffee 250.50','statement.pdf','Imported','123456789012')")}
+  LedgerStore(app).use{store->
+   val entry=store.entries().single();assertEquals(9L,entry.id);assertEquals(25050L,entry.amount);assertEquals("import:one",entry.sourceId);assertEquals("statement.pdf",entry.sender);assertEquals("03/11/2026 Coffee 250.50",entry.source)
+   assertTrue(store.csv().contains("\"import\""));store.save(entry.copy(title="Filter coffee"));assertEquals("Filter coffee",store.entries().single().title)
+   val sms=Sms("sms:later","Rs250.50 paid UPI Ref 123456789012","BANK",1);store.enqueue(sms);store.finish(sms,Entry(amount=25050,title="Coffee",date="2026-11-03",sourceId=sms.id,source=sms.body),"done");assertEquals(1,store.entries().size)
   }
  }
  @Test fun csvPreservesPaiseAndShowsImportAndLegacySources(){

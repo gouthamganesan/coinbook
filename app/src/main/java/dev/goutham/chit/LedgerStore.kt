@@ -6,13 +6,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import org.json.*
 
-class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,4) {
+/** Exact rows before and after one ledger change. Only [LedgerStore.undo] can use it. */
+class LedgerUndo internal constructor(before:List<Entry>,after:List<Entry>) {
+ internal val changes:List<Pair<Entry?,Entry?>>
+ init{val old=before.associateBy{it.id};val new=after.associateBy{it.id};changes=(old.keys+new.keys).map{old[it] to new[it]}.filter{it.first!=it.second}}
+}
+class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,5) {
  val revision=MutableStateFlow(0)
  override fun onConfigure(db:SQLiteDatabase){db.setForeignKeyConstraintsEnabled(true);db.enableWriteAheadLogging()}
  override fun onCreate(db:SQLiteDatabase){
   db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
   db.execSQL("CREATE TABLE messages (id TEXT PRIMARY KEY, body TEXT NOT NULL,sender TEXT NOT NULL,stamp INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'pending',reason TEXT NOT NULL DEFAULT '',attempts INTEGER NOT NULL DEFAULT 0)")
-  db.execSQL("CREATE TABLE entries (id INTEGER PRIMARY KEY AUTOINCREMENT,amount INTEGER NOT NULL CHECK(amount>0), title TEXT NOT NULL,category TEXT NOT NULL,direction TEXT NOT NULL CHECK(direction IN ('in','out')),day TEXT NOT NULL,status TEXT NOT NULL,source_id TEXT UNIQUE,source TEXT NOT NULL,sender TEXT NOT NULL,note TEXT NOT NULL,occurred_at INTEGER,transaction_time TEXT,payment_method TEXT NOT NULL DEFAULT '',transaction_ref TEXT NOT NULL DEFAULT '',details TEXT NOT NULL DEFAULT '')")
+  db.execSQL("CREATE TABLE entries (id INTEGER PRIMARY KEY AUTOINCREMENT,amount INTEGER NOT NULL CHECK(amount>0), title TEXT NOT NULL,category TEXT NOT NULL,direction TEXT NOT NULL CHECK(direction IN ('in','out')),day TEXT NOT NULL,status TEXT NOT NULL,source_id TEXT UNIQUE,source TEXT NOT NULL,sender TEXT NOT NULL,note TEXT NOT NULL,occurred_at INTEGER,transaction_time TEXT,payment_method TEXT NOT NULL DEFAULT '',transaction_ref TEXT NOT NULL DEFAULT '',details TEXT NOT NULL DEFAULT '',split_id TEXT,split_total INTEGER,split_title TEXT,split_category TEXT)")
   db.execSQL("CREATE INDEX entries_day ON entries(day,status)")
   createCategories(db)
  }
@@ -34,6 +39,12 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,4) {
    db.execSQL("ALTER TABLE entries ADD COLUMN payment_method TEXT NOT NULL DEFAULT ''")
    db.execSQL("ALTER TABLE entries ADD COLUMN transaction_ref TEXT NOT NULL DEFAULT ''")
    db.execSQL("ALTER TABLE entries ADD COLUMN details TEXT NOT NULL DEFAULT ''")
+  }
+  if(oldVersion<5){
+   db.execSQL("ALTER TABLE entries ADD COLUMN split_id TEXT")
+   db.execSQL("ALTER TABLE entries ADD COLUMN split_total INTEGER")
+   db.execSQL("ALTER TABLE entries ADD COLUMN split_title TEXT")
+   db.execSQL("ALTER TABLE entries ADD COLUMN split_category TEXT")
   }
  }
  private fun createCategories(db:SQLiteDatabase){
@@ -57,20 +68,42 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,4) {
  fun readSetting(k:String,default:String=""):String=readableDatabase.rawQuery("SELECT value FROM settings WHERE key=?",arrayOf(k)).use{if(it.moveToFirst())it.getString(0) else default}
  fun setting(k:String,v:String){writableDatabase.insertWithOnConflict("settings",null,ContentValues().apply{put("key",k);put("value",v)},SQLiteDatabase.CONFLICT_REPLACE);changed()}
  fun entries():List<Entry> =entries(readableDatabase)
- private fun entries(db:SQLiteDatabase):List<Entry> =db.rawQuery("SELECT id,amount,title,category,direction,day,status,source_id,source,sender,note,occurred_at,transaction_time,payment_method,transaction_ref,details FROM entries ORDER BY day DESC,id DESC",null).use{c->buildList{while(c.moveToNext()) add(Entry(c.getLong(0),c.getLong(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getString(6),c.getString(7),c.getString(8),c.getString(9),c.getString(10),if(c.isNull(11))null else c.getLong(11),c.getString(12),c.getString(13),c.getString(14),c.getString(15)))}}
- private fun values(e:Entry)=ContentValues().apply{put("amount",e.amount);put("title",e.title);put("category",e.category);put("direction",e.direction);put("day",e.date);put("status",e.status);put("source_id",e.sourceId);put("source",e.source);put("sender",e.sender);put("note",e.note);if(e.occurredAt==null)putNull("occurred_at") else put("occurred_at",e.occurredAt);put("transaction_time",e.transactionTime);put("payment_method",e.paymentMethod);put("transaction_ref",e.transactionRef);put("details",e.details)}
+ private fun entries(db:SQLiteDatabase):List<Entry> =db.rawQuery("SELECT id,amount,title,category,direction,day,status,source_id,source,sender,note,occurred_at,transaction_time,payment_method,transaction_ref,details,split_id,split_total,split_title,split_category FROM entries ORDER BY day DESC,id DESC",null).use{c->buildList{while(c.moveToNext()) add(Entry(c.getLong(0),c.getLong(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getString(6),c.getString(7),c.getString(8),c.getString(9),c.getString(10),if(c.isNull(11))null else c.getLong(11),c.getString(12),c.getString(13),c.getString(14),c.getString(15),c.getString(16),if(c.isNull(17))null else c.getLong(17),c.getString(18),c.getString(19)))}}
+ private fun values(e:Entry)=ContentValues().apply{put("amount",e.amount);put("title",e.title);put("category",e.category);put("direction",e.direction);put("day",e.date);put("status",e.status);put("source_id",e.sourceId);put("source",e.source);put("sender",e.sender);put("note",e.note);if(e.occurredAt==null)putNull("occurred_at") else put("occurred_at",e.occurredAt);put("transaction_time",e.transactionTime);put("payment_method",e.paymentMethod);put("transaction_ref",e.transactionRef);put("details",e.details);put("split_id",e.splitId);put("split_total",e.splitTotal);put("split_title",e.splitTitle);put("split_category",e.splitCategory)}
  /** User-approved likely duplicates may be saved; strong source/reference identity cannot be overridden. */
- fun save(e:Entry,allowLikelyDuplicates:Boolean=false){saveAll(listOf(e),allowLikelyDuplicates)}
+ fun save(e:Entry,allowLikelyDuplicates:Boolean=false):LedgerUndo=saveAll(listOf(e),allowLikelyDuplicates)
  private fun writeEntry(db:SQLiteDatabase,e:Entry){
   if(e.id==0L)db.insertOrThrow("entries",null,values(e))
   else check(db.update("entries",values(e),"id=?",arrayOf(e.id.toString()))==1){"Entry no longer exists"}
+ }
+ /** One transaction per change. Comparing whole tables lets undo cover mirrored and created rows too. */
+ private fun write(change:(SQLiteDatabase,List<Entry>)->Unit):LedgerUndo {
+  val db=writableDatabase;db.beginTransaction()
+  val undo=try{val before=entries(db);change(db,before);LedgerUndo(before,entries(db)).also{db.setTransactionSuccessful()}}finally{db.endTransaction()}
+  changed();return undo
+ }
+ /** Restores exact rows, or writes nothing if any of them changed since. */
+ fun undo(u:LedgerUndo):Boolean {
+  if(u.changes.isEmpty())return true
+  val db=writableDatabase;db.beginTransaction()
+  try{
+   val current=entries(db).associateBy{it.id};val ids=u.changes.map{(it.first?:it.second)!!.id}.toSet()
+   if(u.changes.any{(before,after)->current[(before?:after)!!.id]!=after})return false
+   val restored=u.changes.mapNotNull{it.first};val sources=restored.mapNotNull{it.sourceId}.toSet()
+   if(current.values.any{it.id !in ids&&it.sourceId in sources})return false
+   // Clear every affected row first so a restored source_id never meets the row that replaced it.
+   u.changes.forEach{(_,after)->if(after!=null)check(db.delete("entries","id=?",arrayOf(after.id.toString()))==1)}
+   restored.forEach{db.insertOrThrow("entries",null,values(it).apply{put("id",it.id)})}
+   db.setTransactionSuccessful()
+  }finally{db.endTransaction()}
+  changed();return true
  }
  private fun batchConflicts(rows:List<Entry>,existing:List<Entry>):List<Pair<Entry,EntryDuplicate>> {
   val virtual=existing.toMutableList();val conflicts=mutableListOf<Pair<Entry,EntryDuplicate>>()
   for(entry in rows){
    val original=existing.firstOrNull{entry.id>0&&it.id==entry.id}
    // Metadata edits do not create another payment. Confirmation/restoration or identity changes do.
-   val unchangedPostedIdentity=original!=null&&original.status=="posted"&&entry.status=="posted"&&original.amount==entry.amount&&original.direction==entry.direction&&original.date==entry.date&&original.sourceId==entry.sourceId&&entryReference(original)==entryReference(entry)&&original.transactionTime==entry.transactionTime
+   val unchangedPostedIdentity=original!=null&&original.status=="posted"&&entry.status=="posted"&&original.paid==entry.paid&&original.direction==entry.direction&&original.date==entry.date&&original.sourceId==entry.sourceId&&entryReference(original)==entryReference(entry)&&original.transactionTime==entry.transactionTime
    val nonPostingEdit=original!=null&&entry.status!="posted"
    if(!nonPostingEdit&&!unchangedPostedIdentity)findEntryDuplicate(entry,virtual)?.let{conflicts.add(entry to it)}
    if(entry.id>0)virtual.removeAll{it.id==entry.id}
@@ -78,52 +111,77 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,4) {
   }
   return conflicts
  }
- fun saveAll(entries:List<Entry>,allowLikelyDuplicates:Boolean=false){
-  val db=writableDatabase;db.beginTransaction()
-  try{
-   val conflicts=batchConflicts(entries,entries(db))
-   val blocked=conflicts.firstOrNull{it.second.blocking}?:conflicts.firstOrNull().takeIf{!allowLikelyDuplicates}
-   if(blocked!=null)throw EntryDuplicateException(blocked.first,blocked.second,conflicts)
-   entries.forEach{writeEntry(db,it)};db.setTransactionSuccessful()
-  }finally{db.endTransaction()}
-  changed()
+ private fun refuseConflicts(conflicts:List<Pair<Entry,EntryDuplicate>>,allowLikelyDuplicates:Boolean){
+  val blocked=conflicts.firstOrNull{it.second.blocking}?:conflicts.firstOrNull().takeIf{!allowLikelyDuplicates}
+  if(blocked!=null)throw EntryDuplicateException(blocked.first,blocked.second,conflicts)
  }
- /** Rechecks every identity inside one write transaction; likely conflicts roll the whole batch back. */
- fun saveNewImports(entries:List<Entry>,allowLikelyDuplicates:Boolean=false):Int {
-  require(entries.all{it.id==0L&&it.sourceId?.startsWith("import:")==true}){"Invalid imported entry identity"}
-  val db=writableDatabase;var inserted=0;db.beginTransaction()
-  try{
-   val virtual=entries(db).toMutableList();val pending=mutableListOf<Entry>();val conflicts=mutableListOf<Pair<Entry,EntryDuplicate>>()
-   for(entry in entries){
-    val duplicate=findEntryDuplicate(entry,virtual)
-    if(duplicate?.blocking==true)continue
-    if(duplicate!=null)conflicts.add(entry to duplicate)
-    pending.add(entry);virtual.add(entry)
+ private fun paymentFacts(e:Entry)=listOf(e.date,e.direction,e.transactionTime,e.paymentMethod,e.transactionRef)
+ /** Two parts are one payment: its facts stay equal, and only split() and join() change the amounts. */
+ private fun withSplitSiblings(rows:List<Entry>,existing:List<Entry>):List<Entry> {
+  val stored=existing.associateBy{it.id}
+  for(e in rows){
+   val old=stored[e.id]
+   require(e.splitId==old?.splitId&&e.splitTotal==old?.splitTotal&&e.splitTitle==old?.splitTitle&&e.splitCategory==old?.splitCategory){"This payment's split changed. Open it again."}
+   require(e.splitId==null||e.amount==old?.amount){"Change the split to edit its amounts"}
+  }
+  return rows.flatMap{e->
+   val siblings=if(e.splitId==null)emptyList() else existing.filter{it.splitId==e.splitId&&it.id!=e.id}
+   listOf(e)+siblings.mapNotNull{sibling->
+    val edited=rows.filter{it.id==sibling.id}
+    require(edited.all{paymentFacts(it)==paymentFacts(e)}){"Both parts of a split need the same payment details"}
+    sibling.copy(date=e.date,direction=e.direction,transactionTime=e.transactionTime,paymentMethod=e.paymentMethod,transactionRef=e.transactionRef).takeIf{edited.isEmpty()&&it!=sibling}
    }
-   if(conflicts.isNotEmpty()&&!allowLikelyDuplicates){val first=conflicts.first();throw EntryDuplicateException(first.first,first.second,conflicts)}
-   pending.forEach{writeEntry(db,it);inserted++}
-   db.setTransactionSuccessful()
-  }finally{db.endTransaction()}
-  if(inserted>0)changed()
-  return inserted
+  }
+ }
+ fun saveAll(entries:List<Entry>,allowLikelyDuplicates:Boolean=false):LedgerUndo=write{db,existing->
+  val rows=withSplitSiblings(entries,existing);val conflicts=batchConflicts(rows,existing)
+  // Both parts of one payment can match the same entry; ask about it once.
+  refuseConflicts(conflicts.filterIndexed{i,(e,_)->e.splitId==null||conflicts.take(i).none{it.first.splitId==e.splitId}},allowLikelyDuplicates)
+  rows.forEach{writeEntry(db,it)}
+ }
+ fun splitParts(splitId:String):List<Entry> =splitParts(entries(),splitId)
+ private fun splitParts(rows:List<Entry>,splitId:String)=rows.filter{it.splitId==splitId}.sortedBy{it.id}
+ /** Splits a payment, or changes an existing split when [id] is either part. The first part keeps the original row. */
+ fun split(id:Long,first:SplitPart,second:SplitPart,allowLikelyDuplicates:Boolean=false):LedgerUndo=write{db,rows->
+  val original=rows.firstOrNull{it.id==id}?:throw IllegalStateException("Entry no longer exists")
+  require(first.amount>0&&second.amount>0&&first.amount+second.amount==original.paid){"Both amounts must be above zero and add up to the original payment"}
+  fun Entry.part(p:SplitPart)=copy(amount=p.amount,title=p.title,category=p.category)
+  if(original.splitId!=null){
+   val parts=splitParts(rows,original.splitId);check(parts.size==2){"This split is incomplete. Join it first."}
+   writeEntry(db,parts[0].part(first));writeEntry(db,parts[1].part(second))
+  }else{
+   val confirmed=original.copy(status="posted")
+   refuseConflicts(batchConflicts(listOf(confirmed),rows),allowLikelyDuplicates)
+   val kept=confirmed.part(first).copy(splitId=java.util.UUID.randomUUID().toString(),splitTotal=original.amount,splitTitle=original.title,splitCategory=original.category)
+   writeEntry(db,kept)
+   writeEntry(db,kept.part(second).copy(id=0,sourceId=original.sourceId?.let{"$it#2"},note=""))
+  }
+ }
+ /** Turns both parts back into the original payment. */
+ fun join(splitId:String):LedgerUndo=write{db,rows->
+  val parts=splitParts(rows,splitId);check(parts.isNotEmpty()){"This payment is no longer split"}
+  val kept=parts.first()
+  parts.drop(1).forEach{db.delete("entries","id=?",arrayOf(it.id.toString()))}
+  writeEntry(db,kept.copy(amount=kept.paid,title=kept.splitTitle?:kept.title,category=kept.splitCategory?:kept.category,status=if(parts.all{it.status=="excluded"})"excluded" else "posted",splitId=null,splitTotal=null,splitTitle=null,splitCategory=null))
  }
  /** An explicit comparison resolution keeps provenance and changes only the redundant candidate. */
- fun dismissDuplicate(candidateId:Long,existingId:Long){
+ fun dismissDuplicate(candidateId:Long,existingId:Long):LedgerUndo {
   require(candidateId>0&&existingId>0&&candidateId!=existingId){"Choose two different saved entries"}
-  val db=writableDatabase;db.beginTransaction()
-  try{
-   val rows=entries(db)
+  return write{db,rows->
    val candidate=rows.firstOrNull{it.id==candidateId}?:throw IllegalStateException("The candidate entry no longer exists")
    val existing=rows.firstOrNull{it.id==existingId}?:throw IllegalStateException("The existing entry no longer exists")
    check(entryDuplicate(candidate,existing)!=null){"These entries no longer match. Compare them again."}
-   val note="Duplicate of an existing entry (ID $existingId). "+candidate.note
+   // The whole payment is redundant, so a split candidate leaves the budget with both parts.
+   val redundant=if(candidate.splitId==null)listOf(candidate) else splitParts(rows,candidate.splitId)
    // Deliberately bypass normal save guards: excluding a duplicate cannot add spending.
-   writeEntry(db,candidate.copy(status="excluded",note=note))
-   db.setTransactionSuccessful()
-  }finally{db.endTransaction()}
-  changed()
+   redundant.forEach{writeEntry(db,it.copy(status="excluded",note="Duplicate of an existing entry (ID $existingId). "+it.note))}
+  }
  }
- fun delete(id:Long){writableDatabase.delete("entries","id=?",arrayOf(id.toString()));changed()}
+ /** One part cannot go alone: the rest would no longer add up to the payment. */
+ fun delete(id:Long):LedgerUndo=write{db,rows->
+  require(rows.none{it.id==id&&it.splitId!=null}){"Join this split before deleting it"}
+  db.delete("entries","id=?",arrayOf(id.toString()))
+ }
  fun enqueue(s:Sms):Boolean=writableDatabase.insertWithOnConflict("messages",null,ContentValues().apply{put("id",s.id);put("body",if(isOtp(s.body))"" else s.body);put("sender",s.sender);put("stamp",s.timestamp);if(isOtp(s.body)){put("state","ignored");put("reason","One-time passcode: body not retained")}},SQLiteDatabase.CONFLICT_IGNORE)!=-1L
  fun next():Sms?=readableDatabase.rawQuery("SELECT id,body,sender,stamp FROM messages WHERE state='pending' ORDER BY stamp DESC LIMIT 1",null).use{if(it.moveToFirst())Sms(it.getString(0),it.getString(1),it.getString(2),it.getLong(3)) else null}
  fun finish(s:Sms,e:Entry?,reason:String){
@@ -143,7 +201,12 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,4) {
  fun errorSummary():String=readableDatabase.rawQuery("SELECT reason,COUNT(*) FROM messages WHERE state='error' GROUP BY reason",null).use{c->buildList{while(c.moveToNext())add("${c.getInt(1)} · ${c.getString(0)}")}.joinToString("\n")}
  fun retry(){writableDatabase.execSQL("UPDATE messages SET state='pending',attempts=0 WHERE state='error'");changed()}
  fun count(state:String):Int=readableDatabase.rawQuery("SELECT COUNT(*) FROM messages"+if(state=="all")"" else " WHERE state=?",if(state=="all")null else arrayOf(state)).use{it.moveToFirst();it.getInt(0)}
- fun csv():String {val labels=categoryMap();fun quote(s:String):String { return "\""+s.replace("\"","\"\"")+"\"" };return "date,title,category,type,amount,status,source,time,payment_method,transaction_reference,details\n"+entries().joinToString("\n"){e->listOf(e.date,e.title,labels[e.category]?:e.category,e.direction,e.amount.toBigDecimal().movePointLeft(2).toPlainString(),e.status,when{e.sourceId?.startsWith("sms:")==true->"SMS";e.sourceId?.startsWith("import:")==true->"import";e.sourceId?.startsWith("legacy:")==true->"legacy";else->"typed"},e.transactionTime.orEmpty(),e.paymentMethod,e.transactionRef,e.details).joinToString(",",transform=::quote)}}
+ fun csv():String {
+  val labels=categoryMap()
+  fun quote(s:String)="\""+s.replace("\"","\"\"")+"\""
+  fun money(paise:Long)=paise.toBigDecimal().movePointLeft(2).toPlainString()
+  return "date,title,category,type,amount,status,source,time,payment_method,transaction_reference,details,split_of\n"+entries().joinToString("\n"){e->listOf(e.date,e.title,labels[e.category]?:e.category,e.direction,money(e.amount),e.status,when{e.sourceId?.startsWith("sms:")==true->"SMS";e.sourceId?.startsWith("import:")==true->"import";e.sourceId?.startsWith("legacy:")==true->"legacy";else->"typed"},e.transactionTime.orEmpty(),e.paymentMethod,e.transactionRef,e.details,e.splitTotal?.let(::money).orEmpty()).joinToString(",",transform=::quote)}
+ }
  fun migrate(raw:String){
   val root=JSONObject(raw);val ledger=root.optString("ledger").takeIf{it!="null" && it.isNotBlank()}?.let{JSONObject(it)}
   val db=writableDatabase;db.beginTransaction();try{

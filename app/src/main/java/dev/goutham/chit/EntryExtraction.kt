@@ -3,7 +3,7 @@ package dev.goutham.chit
 import org.json.JSONObject
 import java.time.LocalDate
 
-/** Shared source-grounding boundary for typed entries and statement batches. */
+/** Shared source-grounding boundary for typed entries. */
 internal fun groundedEntries(text:String,result:JSONObject,labels:Map<String,String>,referenceDate:LocalDate=LocalDate.now()):List<Entry>{
  val evidence=moneyEvidence(text,true);val used=mutableSetOf<Int>();val rows=result.optJSONArray("entries")?:return emptyList()
  return buildList{
