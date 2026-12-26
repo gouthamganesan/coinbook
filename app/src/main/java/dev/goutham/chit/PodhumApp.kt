@@ -60,7 +60,7 @@ private enum class Tab(val label:String,val icon:Int){TODAY("Today",R.drawable.i
      else when(shown){
       Tab.TODAY->TodayScreen(ui,day,reading=readingLine(ui,processing),onDay=showDay,onEntry={if(it.status=="review"){focus=it.sourceId;tab=Tab.CHECK}else editing=it.id},onCheck={focus=null;tab=Tab.CHECK},onSettings={page="settings"},onMessages={page="messages"})
       Tab.CHECK->CheckScreen(ui,vm,focus,onToday={showDay(today)},onSplit={e,c->splitCategory=c;splitting=e.id})
-      Tab.MONTH->MonthScreen(ui,onDay=showDay,onEntry={editing=it.id},onCheck={focus=null;tab=Tab.CHECK})
+      Tab.MONTH->MonthScreen(ui,onEntry={if(it.status=="review"){focus=it.sourceId;tab=Tab.CHECK}else editing=it.id},onCheck={focus=null;tab=Tab.CHECK})
      }
     }}}
     Column(Modifier.background(p.sheet)){
