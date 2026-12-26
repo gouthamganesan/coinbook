@@ -35,8 +35,10 @@ Examples: 'Amt Sent Rs275 From HDFC A/C *1234 To VPA shop@upi' = out 275, uncert
   rememberedCategory(e,store.entries(),labels)?.let{return e.copy(category=it,status="posted",note="${e.note} · Filed like last time")}
   return settledCategory(e,labels)?.let{e.copy(category=it,status="posted")}
  }
+ /** Built-in wording first, then wording the owner has confirmed before. */
+ private fun known(s:Sms)=readBankMessage(s.body,s.sender)?:readLearned(s.body,s.sender,Instant.ofEpochMilli(s.timestamp).atZone(ZoneId.systemDefault()).toLocalDate(),store.entries())
  suspend fun analyzeSms(s:Sms):Entry? {
-  val facts=readBankMessage(s.body,s.sender);withContext(Dispatchers.IO){settled(s,facts)}?.let{return it}
+  val facts=withContext(Dispatchers.IO){known(s)};withContext(Dispatchers.IO){settled(s,facts)}?.let{return it}
   if(facts!=null){
    // The facts are known; the model only suggests a category.
    val data=try{modelSms(s)}catch(e:TimeoutCancellationException){null}catch(e:CancellationException){throw e}catch(e:Exception){if(engineFailure(e))throw e;null}
@@ -60,7 +62,7 @@ Examples: 'Amt Sent Rs275 From HDFC A/C *1234 To VPA shop@upi' = out 275, uncert
   val referenceDate=Instant.ofEpochMilli(s.timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
   val dates=dateEvidence(s.body,referenceDate)
   return infer("""$base
-Read this SMS. Ignore statement summaries that do not describe an individual completed transaction. Output {"kind":"entry","amountIndex":0,"title":"Merchant or description","category":"other","direction":"out","date":null,"dateText":"","dateIndex":-1,"time":null,"timeText":"","paymentMethod":"","transactionRef":"","details":"","review":false} or {"kind":"ignore"}. If you are unsure whether it is a completed transaction output ignore. For an uncertain merchant/category or transfer set review=true. Candidate evidence: ${usable.joinToString { "${it.index}: ${it.text}" }}
+Read this SMS. Ignore statement summaries that do not describe an individual completed transaction. Output {"kind":"entry","amountIndex":0,"title":"Merchant or description","category":"other","direction":"out","date":null,"dateText":"","dateIndex":-1,"time":null,"timeText":"","paymentMethod":"","transactionRef":"","details":"","review":false} or {"kind":"ignore"}. Money that has already been spent, sent, debited, credited, received or refunded is a completed transaction, including card spends such as "Spent Rs 500 On Bank Card At SHOP", bank transfers and card bill payments, even if the wording is unfamiliar or the merchant is unclear: output entry. Output ignore only for offers, payment requests, reminders, future or failed payments, and balance or statement notices. If it completed but any detail is uncertain, or it is a transfer, output entry with review=true. Candidate evidence: ${usable.joinToString { "${it.index}: ${it.text}" }}
 Reference date (SMS received day): $referenceDate. Date evidence: ${dates.joinToString { "${it.index}: ${JSONObject.quote(it.text)} => ${it.date}" }}
 Sender: ${JSONObject.quote(s.sender)}
 Quoted SMS: ${JSONObject.quote(s.body.take(5000))}""")
@@ -97,7 +99,7 @@ Quoted SMS: ${JSONObject.quote(s.body.take(5000))}""")
   if(withContext(Dispatchers.IO){store.next()}==null)return
   if(!ready()){
    // Known bank wording needs no model. Without one, a missing category is the owner's to pick.
-   withContext(Dispatchers.IO){for(s in store.pending()){val facts=readBankMessage(s.body,s.sender)?:continue;store.finish(s,settled(s,facts)?:facts.entry(s),"Analyzed")}}
+   withContext(Dispatchers.IO){for(s in store.pending()){val facts=known(s)?:continue;store.finish(s,settled(s,facts)?:facts.entry(s),"Analyzed")}}
    check();rest();return
   }
   processing.value=true

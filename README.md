@@ -26,6 +26,8 @@ Never uninstall or clear data to update. Read [keeping the data](docs/redesign/w
 - `LocalEngine`: Gemini Nano. Messages wait, without using up attempts, while the model is missing or busy.
 - `PlainReader`: rules that read a typed sentence when Nano is unavailable or slow.
 - `LedgerRules`: money and date evidence. Every amount, from Nano or rules, must appear in the source text.
+- `BankFormats`: known bank wording, read without the model. Trusted only from bank sender IDs.
+- `LearnedFormats`: turns a bank message you counted in Check into a pattern for the next one like it.
 - `CategorySuggestions`: ranks categories from the message, payee and past choices.
 - `PayeeName`: repairs names like "Sent Rs.250.00" for display using the bank's "To NAME" line.
 - `Money`: every total and answer. The model never does arithmetic.
