@@ -142,7 +142,7 @@ private val placeholderTitles=setOf("","transaction","uncertain transaction","ba
   repeat!=null->"Is this the same payment?"
   unclear->"Did this money go out or come in?"
   way=="in"->"What was this money for?"
-  entry.category=="people"||likely.firstOrNull()=="people"->"You sent money to a person. What was it for?"
+  entry.category=="people"||personLikelihood(entry.title)==2||likely.firstOrNull()=="people"->"You sent money to a person. What was it for?"
   nameless->"What was this payment for?"
   else->"What kind of shop was this?"
  })
