@@ -41,6 +41,9 @@ internal fun monthMoney(entries:List<Entry>,labels:Map<String,String>,month:Year
   if(hasBefore&&upTo>0)upTo(before)else null,upTo(month),here.count{it.first.status=="review"})
 }
 
+internal const val CANNOT_ANSWER="Can’t answer that one yet. Try “how much on coffee this month?” or “biggest payment last month?”"
+/** Questions outside what the app adds up. Better no answer than this month's total under another name. */
+internal fun unanswerable(text:String)=Regex("(?i)\\b(?:last|past|previous)\\s+(?:week|year|quarter|\\d+)|\\b(?:this|per|a|each|every)\\s+(?:year|quarter)\\b|\\baverage\\b|\\bcompar|\\b(?:in|during|since|for)\\s+(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\\b|\\b(?:over|above|below|under|more than|less than)\\s+(?:₹|rs\\.?)?\\s*\\d").containsMatchIn(text)
 internal data class LedgerAnswer(val value:String,val label:String,val entries:List<Entry>)
 /** The model only picks the filter. Every number here is added up from counted entries. */
 internal fun ledgerAnswer(text:String,query:org.json.JSONObject,entries:List<Entry>,labels:Map<String,String>,budget:Long,today:LocalDate=LocalDate.now()):LedgerAnswer{
