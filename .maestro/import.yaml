@@ -1,9 +1,0 @@
-appId: dev.goutham.chit
----
-- launchApp
-- tapOn: 'Settings'
-- tapOn: '.*Scan existing SMS.*'
-- tapOn:
-    text: 'Allow'
-    optional: true
-- takeScreenshot: artifacts/sms-import
