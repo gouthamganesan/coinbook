@@ -184,6 +184,18 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,5) {
  }
  fun enqueue(s:Sms):Boolean=writableDatabase.insertWithOnConflict("messages",null,ContentValues().apply{put("id",s.id);put("body",if(isOtp(s.body))"" else s.body);put("sender",s.sender);put("stamp",s.timestamp);if(isOtp(s.body)){put("state","ignored");put("reason","One-time passcode: body not retained")}},SQLiteDatabase.CONFLICT_IGNORE)!=-1L
  fun next():Sms?=readableDatabase.rawQuery("SELECT id,body,sender,stamp FROM messages WHERE state='pending' ORDER BY stamp DESC LIMIT 1",null).use{if(it.moveToFirst())Sms(it.getString(0),it.getString(1),it.getString(2),it.getLong(3)) else null}
+ fun pending():List<Sms> =readableDatabase.rawQuery("SELECT id,body,sender,stamp FROM messages WHERE state='pending' ORDER BY stamp DESC",null).use{c->buildList{while(c.moveToNext())add(Sms(c.getString(0),c.getString(1),c.getString(2),c.getLong(3)))}}
+ /** Corrects waiting entries the model gave up on, where the bank's wording is known. They stay in Check: no total changes. */
+ fun rereadUncertain():Int {
+  val fixed=entries().filter{it.status=="review"&&it.splitId==null&&it.note.startsWith("Nano could not determine")&&it.occurredAt!=null}.mapNotNull{old->
+   val facts=readBankMessage(old.source,old.sender)?.takeIf{it.amount==old.amount}?:return@mapNotNull null
+   facts.entry(Sms(old.sourceId.orEmpty(),old.source,old.sender,old.occurredAt!!)).copy(id=old.id,sourceId=old.sourceId)
+  }
+  if(fixed.isEmpty())return 0
+  val db=writableDatabase;db.beginTransaction()
+  try{fixed.forEach{db.update("entries",values(it),"id=? AND status='review'",arrayOf(it.id.toString()))};db.setTransactionSuccessful()}finally{db.endTransaction()}
+  changed();return fixed.size
+ }
  fun finish(s:Sms,e:Entry?,reason:String){
   val db=writableDatabase;db.beginTransaction()
   try{
