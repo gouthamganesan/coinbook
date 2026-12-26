@@ -15,6 +15,16 @@ internal fun dayMoney(entries:List<Entry>,budget:Long,today:LocalDate=LocalDate.
  val month=spent.sumOf{it.amount};val day=spent.filter{it.date==now}.sumOf{it.amount};val days=today.lengthOfMonth()-today.dayOfMonth+1
  return DayMoney(Math.floorDiv(budget-month+day,days.toLong())-day,budget-month,days,day)
 }
+/**
+ * The one line Today leads with. Once the month itself is overspent, "over for today" would be a made-up
+ * share of old spending, so it says how far over the month is and what today added.
+ */
+internal data class DayHeadline(val amount:String,val label:String,val more:String,val over:Boolean)
+internal fun dayHeadline(m:DayMoney,month:String):DayHeadline{
+ val togo=if(m.days==1)"last day" else "${m.days} days to go"
+ return if(m.month<0)DayHeadline(wholeInr(-m.month),"over in $month","${wholeInr(m.spentToday)} spent today, $togo",true)
+ else DayHeadline(wholeInr(kotlin.math.abs(m.left)),if(m.left<0)"over for today" else "left for today","${wholeInr(m.month)} left in $month, $togo",m.left<0)
+}
 internal data class MonthGroup(val key:String,val label:String,val amount:Long,val entries:List<Entry>)
 internal data class MonthMoney(val month:YearMonth,val spent:Long,val received:Long,val perDay:Map<LocalDate,Long>,val categories:List<MonthGroup>,val payees:List<MonthGroup>,
  /** Same number of days in both months; null when the earlier month has no records to compare with. */
@@ -31,6 +41,9 @@ internal fun monthMoney(entries:List<Entry>,labels:Map<String,String>,month:Year
   if(hasBefore&&upTo>0)upTo(before)else null,upTo(month),here.count{it.first.status=="review"})
 }
 
+internal const val CANNOT_ANSWER="Can’t answer that one yet. Try “how much on coffee this month?” or “biggest payment last month?”"
+/** Questions outside what the app adds up. Better no answer than this month's total under another name. */
+internal fun unanswerable(text:String)=Regex("(?i)\\b(?:last|past|previous)\\s+(?:week|year|quarter|\\d+)|\\b(?:this|per|a|each|every)\\s+(?:year|quarter)\\b|\\baverage\\b|\\bcompar|\\b(?:in|during|since|for)\\s+(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\\b|\\b(?:over|above|below|under|more than|less than)\\s+(?:₹|rs\\.?)?\\s*\\d").containsMatchIn(text)
 internal data class LedgerAnswer(val value:String,val label:String,val entries:List<Entry>)
 /** The model only picks the filter. Every number here is added up from counted entries. */
 internal fun ledgerAnswer(text:String,query:org.json.JSONObject,entries:List<Entry>,labels:Map<String,String>,budget:Long,today:LocalDate=LocalDate.now()):LedgerAnswer{

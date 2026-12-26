@@ -101,7 +101,7 @@ private fun readingLine(ui:UiState,processing:Boolean):String?=when{
 }
 @Composable private fun Tabs(selected:Tab,waiting:Int,onSelect:(Tab)->Unit){val p=LocalPaper.current
  Row(Modifier.fillMaxWidth().background(p.tint).navigationBarsPadding().padding(8.dp)){Tab.entries.forEach{t->val on=t==selected;val n=if(t==Tab.CHECK)waiting else 0
-  Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).selectable(on,role=Role.Tab){onSelect(t)}.semantics(mergeDescendants=true){if(n>0)contentDescription="Check, $n waiting"}.heightIn(min=56.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+  Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).selectable(on,role=Role.Tab){onSelect(t)}.semantics(mergeDescendants=true){if(n>0)contentDescription="Check, $n waiting"}.heightIn(min=60.dp).padding(top=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
    Box{
     Box(Modifier.size(60.dp,32.dp).clip(RoundedCornerShape(16.dp)).background(if(on)p.green else p.tint),contentAlignment=Alignment.Center){Symbol(t.icon,tint=if(on)p.onGreen else p.quiet)}
     if(n>0)Box(Modifier.align(Alignment.TopStart).offset(x=34.dp,y=(-3).dp)){CountBadge(n)}

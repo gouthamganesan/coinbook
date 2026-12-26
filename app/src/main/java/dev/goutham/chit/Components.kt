@@ -23,7 +23,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -105,7 +104,7 @@ internal fun clockLabel(time:String):String?=runCatching{LocalTime.parse(time).f
  Column(modifier.fillMaxWidth().then(if(onClick!=null)Modifier.clickable(onClick=onClick)else Modifier)){
   Row(Modifier.fillMaxWidth().heightIn(min=60.dp).padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
    if(icon!=null)Symbol(icon,tint=p.quiet)
-   Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.bodyLarge,maxLines=2,overflow=TextOverflow.Ellipsis);if(!subtitle.isNullOrBlank())Text(subtitle,color=p.quiet,style=MaterialTheme.typography.bodySmall)}
+   Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.bodyLarge);if(!subtitle.isNullOrBlank())Text(subtitle,color=p.quiet,style=MaterialTheme.typography.bodySmall)}
    trailing()
   }
   if(divider)HorizontalDivider(color=p.line)

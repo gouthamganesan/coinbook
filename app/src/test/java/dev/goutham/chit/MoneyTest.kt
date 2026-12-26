@@ -27,12 +27,21 @@ class MoneyTest {
   assertTrue(dayMoney(listOf(e(40000,"2026-12-10")),3_000_000,today).left<0)
   val last=dayMoney(listOf(e(10000,"2026-12-10"),e(300,"2026-12-31")),3_000_000,LocalDate.of(2026,12,31));assertEquals(1,last.days);assertEquals(1_970_000,last.left);assertEquals(last.month,last.left)
  }
+ @Test fun anOverspentMonthLeadsWithTheMonth(){
+  val h=dayHeadline(dayMoney(listOf(e(136_000,"2026-12-10"),e(182,"2026-12-26")),4_500_000,today),"December")
+  assertEquals(DayHeadline("₹91,182","over in December","₹182 spent today, 6 days to go",true),h)
+  assertEquals("left for today",dayHeadline(dayMoney(emptyList(),3_000_000,today),"December").label)
+ }
  @Test fun monthComparesTheSameNumberOfDays(){
   val rows=listOf(e(100,"2026-11-05"),e(700,"2026-11-26"),e(300,"2026-12-05"),e(50,"2026-12-26"),e(80,"2026-12-06",status="review"),e(10,"2026-12-05",cat="ride",title="shop "))
   val m=monthMoney(rows,categories,YearMonth.of(2026,12),today)
   assertEquals(36_000,m.spent);assertEquals(10_000L,m.previousSpent);assertEquals(31_000,m.comparedSpent);assertEquals(1,m.waiting)
   assertEquals(listOf("eat","ride"),m.categories.map{it.key});assertEquals(1,m.payees.size);assertEquals(31_000L,m.perDay[LocalDate.of(2026,12,5)])
   assertNull(monthMoney(rows,categories,YearMonth.of(2026,11),today).previousSpent)
+ }
+ @Test fun unsupportedQuestionsAreRefusedNotGuessed(){
+  for(q in listOf("how much last week?","spent this year?","how much in november?","average on food?","payments over 500?"))assertTrue(q,unanswerable(q))
+  for(q in listOf("how much on coffee this month?","biggest payment last month?","how much is left?","what did I spend yesterday?"))assertFalse(q,unanswerable(q))
  }
  @Test fun answersAddUpOnlyWhatMatches(){
   val rows=listOf(e(250,"2026-12-26",cat="coffee",title="Blue Tokai"),e(300,"2026-12-02",cat="coffee"),e(900,"2026-11-20",cat="coffee"),e(400,"2026-12-26",cat="coffee",status="review"),e(5000,"2026-12-01",dir="in",cat="salary"))
