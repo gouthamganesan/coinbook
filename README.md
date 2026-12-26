@@ -44,16 +44,7 @@ Expense apps usually ask for one of two things: your patience, to type in every 
 
 ## How it works
 
-```mermaid
-flowchart LR
-    SMS[Bank message] --> F{Known wording?}
-    F -- yes --> C[Check the amount<br>is in the text]
-    F -- no --> N[Gemini Nano<br>on the phone] --> C
-    T[Typed sentence] --> R[Rules and Nano] --> C
-    C -- sure --> L[(Ledger<br>on the phone)]
-    C -- unsure --> Q[Check tab] -- you decide --> L
-    L --> A[Totals and answers<br>added up by code]
-```
+<img src="docs/how-it-works.png" alt="Three steps. A bank message arrives, or you type a sentence. Your phone reads it and double-checks the amount. If it is sure, the payment is counted in your ledger; if not, it asks you. Code adds up the totals, never the AI." width="100%">
 
 **The model reads; it never does the maths.** Gemini Nano handles wording. Code does every sum, and an amount is accepted only if it appears in the message or sentence it came from.
 
@@ -95,7 +86,7 @@ Everything is in [`app/src/main/java/dev/goutham/chit`](app/src/main/java/dev/go
 
 The app was called Chit, then Podhum. The package is still `dev.goutham.chit`, because changing it would install a separate, empty app. Older notes in `docs/` describe 0.4.x, including the statement import removed in 0.5.0.
 
-To redraw the icon, run `scripts/render_icon.sh`; for the banner, `python3 docs/generate_banner.py`.
+To redraw the icon, run `scripts/render_icon.sh`; for the banner, `python3 docs/generate_banner.py`; for the how-it-works picture, `scripts/render_how_it_works.sh`.
 
 </details>
 
