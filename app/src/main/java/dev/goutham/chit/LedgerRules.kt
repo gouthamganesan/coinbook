@@ -6,7 +6,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 data class MoneyEvidence(val index:Int,val paise:Long,val text:String,val offset:Int)
-data class Entry(val id:Long=0,val amount:Long,val title:String,val category:String="other",val direction:String="out",val date:String=LocalDate.now().toString(),val status:String="posted",val sourceId:String?=null,val source:String="",val sender:String="",val note:String="",val occurredAt:Long?=null,val transactionTime:String?=null,val paymentMethod:String="",val transactionRef:String="",val details:String="")
+data class Entry(val id:Long=0,val amount:Long,val title:String,val category:String="other",val direction:String="out",val date:String=LocalDate.now().toString(),val status:String="posted",val sourceId:String?=null,val source:String="",val sender:String="",val note:String="",val occurredAt:Long?=null,val transactionTime:String?=null,val paymentMethod:String="",val transactionRef:String="",val details:String="",val splitId:String?=null,val splitTotal:Long?=null,val splitTitle:String?=null,val splitCategory:String?=null)
+/** What left the account. A split part's own amount is only its share of this payment. */
+val Entry.paid:Long get()=splitTotal?:amount
+data class SplitPart(val amount:Long,val title:String,val category:String)
 data class Sms(val id:String,val body:String,val sender:String,val timestamp:Long)
 val categories=linkedMapOf("coffee" to "Coffee", "eat" to "Food & dining", "groc" to "Groceries", "ride" to "Transport", "fuel" to "Fuel", "park" to "Parking", "rent" to "Rent", "bill" to "Bills", "fun" to "Fun", "shop" to "Shopping", "health" to "Health", "people" to "People", "salary" to "Salary", "refund" to "Refund", "income" to "Income", "other" to "Other")
 internal fun amountPaise(s:String):Long?=try { s.replace(",", "").trim().toBigDecimal().multiply(BigDecimal(100)).longValueExact().takeIf{it>0 && it<=100_000_000_000L} } catch(_:Exception){null}

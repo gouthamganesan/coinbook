@@ -169,7 +169,6 @@ fun AddEntryScreen(
     onClearCategoryError: () -> Unit,
     modifier: Modifier = Modifier,
     onDismissAnswer: () -> Unit = {},
-    onImport: () -> Unit = {},
 ) {
     var forms by rememberSaveable(stateSaver = addFormsSaver) { mutableStateOf(listOf(AddEntryForm())) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -218,10 +217,6 @@ fun AddEntryScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Fill in the details, or describe it below.", style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            }
-            TextButton(onClick = onImport, enabled = !saving, contentPadding = PaddingValues(0.dp)) {
-                AddIcon(R.drawable.ic_symbol_download, "Import")
-                Spacer(Modifier.width(8.dp)); Text("Import statement")
             }
             }
             if (forms.size > 1) {

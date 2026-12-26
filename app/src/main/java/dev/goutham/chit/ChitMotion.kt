@@ -26,7 +26,7 @@ internal val LocalMotionPageActive=staticCompositionLocalOf{true}
   transitionSpec={
    val from=initialState.substringBefore(':');val to=targetState.substringBefore(':')
    val tabs=setOf("home","insights")
-   val forms=setOf("add","import")
+   val forms=setOf("add")
    val enter=fadeIn(tween(220,easing=LinearOutSlowInEasing))
    val exit=fadeOut(tween(140))
    val motion=when{

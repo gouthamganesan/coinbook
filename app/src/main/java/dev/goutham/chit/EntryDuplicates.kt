@@ -24,11 +24,14 @@ private fun merchantOverlap(a:String,b:String):Boolean {
  val shared=left intersect right
  return shared.size>=2 || (minOf(left.size,right.size)==1&&shared.any{it.length>=5})
 }
+/** A bank message names the original merchant, which split parts may have renamed. */
+private fun merchantTitles(entry:Entry)=listOfNotNull(entry.title,entry.splitTitle)
 /** Strong identity wins over inconsistent dates/times; likely matching never silently merges records. */
 fun entryDuplicate(candidate:Entry,existing:Entry):EntryDuplicate? {
  if(candidate.id>0&&candidate.id==existing.id)return null
+ if(candidate.splitId!=null&&candidate.splitId==existing.splitId)return null
  if(!candidate.sourceId.isNullOrBlank()&&candidate.sourceId==existing.sourceId)return EntryDuplicate(EntryDuplicateKind.SAME_SOURCE,existing)
- if(candidate.amount!=existing.amount||candidate.direction!=existing.direction)return null
+ if(candidate.paid!=existing.paid||candidate.direction!=existing.direction)return null
  val a=entryReference(candidate);val b=entryReference(existing)
  if(a!=null&&b!=null)return if(a==b)EntryDuplicate(EntryDuplicateKind.SAME_REFERENCE,existing)else null
  // Excluded entries express the user's decision and do not contribute to a double-count risk.
@@ -38,6 +41,6 @@ fun entryDuplicate(candidate:Entry,existing:Entry):EntryDuplicate? {
  fun bankSource(e:Entry)=e.sourceId?.let{it.startsWith("sms:")||it.startsWith("import:")}==true
  // Older typed/legacy rows may carry an ID even though they are not a current bank source.
  val manualAgainstBank=bankSource(candidate)!=bankSource(existing)
- return if(manualAgainstBank||merchantOverlap(candidate.title,existing.title))EntryDuplicate(EntryDuplicateKind.LIKELY,existing)else null
+ return if(manualAgainstBank||merchantTitles(candidate).any{a->merchantTitles(existing).any{b->merchantOverlap(a,b)}})EntryDuplicate(EntryDuplicateKind.LIKELY,existing)else null
 }
 fun findEntryDuplicate(candidate:Entry,existing:List<Entry>):EntryDuplicate?=existing.mapNotNull{entryDuplicate(candidate,it)}.minByOrNull{it.kind.ordinal}

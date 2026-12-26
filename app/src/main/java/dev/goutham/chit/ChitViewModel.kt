@@ -18,7 +18,6 @@ internal fun remainingAfterUsingExisting(entries:List<Entry>,conflicts:List<Pair
 }
 class ChitViewModel(app:Application,private val savedState:SavedStateHandle):AndroidViewModel(app){
  val store=(app as ChitApp).store;val engine=(app as ChitApp).engine
- internal val imports=StatementImportController(app,engine,store,viewModelScope)
  internal val duplicatePrompt=MutableStateFlow<DuplicateSavePrompt?>(null)
  private var duplicateRetry:(()->Unit)?=null
  private var duplicateKeepExisting:(()->Unit)?=null
@@ -32,15 +31,14 @@ class ChitViewModel(app:Application,private val savedState:SavedStateHandle):And
  val ui=MutableStateFlow(UiState());val notice=MutableStateFlow("");val previews=MutableStateFlow<List<Entry>>(emptyList());val answer=MutableStateFlow("")
  private var draftRevision=0L
  val draft=MutableStateFlow(savedState.get<String>("draft").orEmpty());val draftMessage=MutableStateFlow("");val categoryError=MutableStateFlow("");val analyzing=MutableStateFlow(false);val saving=MutableStateFlow(false);private val scanning=MutableStateFlow(false)
- val busy=combine(analyzing,saving,scanning,imports.state){a,s,r,i->a||s||r||i.working}.stateIn(viewModelScope,SharingStarted.Eagerly,false)
+ val busy=combine(analyzing,saving,scanning){a,s,r->a||s||r}.stateIn(viewModelScope,SharingStarted.Eagerly,false)
  private val drafts=DraftAnalyzer(viewModelScope,engine::typed,::applyTypedResult,
   onError={draftMessage.value=if(it is TimeoutCancellationException)"This is taking longer than usual. Tap the arrow to retry." else "Couldn’t read this entry. Tap the arrow to retry or fill in the fields above."},
   onAnalyzing={analyzing.value=it;refreshNanoPriority()},
   eligible={it.trim().length>=4 && it.any(Char::isLetter) && (moneyEvidence(it,true).isNotEmpty() || it.trim().split(Regex("\\s+")).size>=2)})
- private fun refreshNanoPriority(){engine.userInputBusy=analyzing.value||imports.state.value.working}
+ private fun refreshNanoPriority(){engine.userInputBusy=analyzing.value}
  init{
   drafts.update(draft.value)
-  viewModelScope.launch(start=CoroutineStart.UNDISPATCHED){imports.state.collect{refreshNanoPriority()}}
   viewModelScope.launch{store.revision.collect{refresh()}}
  }
  override fun onCleared(){duplicateRetry=null;duplicateKeepExisting=null;engine.userInputBusy=false;super.onCleared()}
@@ -93,7 +91,7 @@ class ChitViewModel(app:Application,private val savedState:SavedStateHandle):And
  private var draftPageActive=false
  fun setDraftPageActive(active:Boolean){draftPageActive=active;drafts.setActive(active&&foreground)}
  fun setDraftActive(active:Boolean){foreground=active;drafts.setActive(active&&draftPageActive);if(active)viewModelScope.launch{refresh()}}
- fun cancelInference(){foreground=false;drafts.setActive(false);imports.pause()}
+ fun cancelInference(){foreground=false;drafts.setActive(false)}
  fun onDraftChanged(text:String){if(saving.value)return;draftRevision++;savedState["draft"]=text;draft.value=text;previews.value=emptyList();answer.value="";draftMessage.value="";drafts.update(text)}
  fun cancelPreview(){drafts.dismiss();previews.value=emptyList();draftMessage.value=""}
  fun submit(text:String){if(saving.value||analyzing.value)return;draft.value=text;draftMessage.value="";answer.value="";previews.value=emptyList();drafts.submit(text)}

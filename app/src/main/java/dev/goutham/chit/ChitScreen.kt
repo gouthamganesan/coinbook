@@ -67,21 +67,21 @@ private val LocalCategoryLabels=staticCompositionLocalOf<Map<String,String>>{cat
 @Composable fun ChitScreen(vm:ChitViewModel,onScan:()->Unit,onExport:()->Unit,onNotificationPermission:()->Unit={}){
  val ui by vm.ui.collectAsStateWithLifecycle();val busy by vm.busy.collectAsStateWithLifecycle();val nano by vm.engine.status.collectAsStateWithLifecycle();val processing by vm.engine.processing.collectAsStateWithLifecycle();val preview by vm.previews.collectAsStateWithLifecycle();val answer by vm.answer.collectAsStateWithLifecycle();val notice by vm.notice.collectAsStateWithLifecycle()
  val input by vm.draft.collectAsStateWithLifecycle();val draftMessage by vm.draftMessage.collectAsStateWithLifecycle();val analyzing by vm.analyzing.collectAsStateWithLifecycle();val saving by vm.saving.collectAsStateWithLifecycle();val categoryError by vm.categoryError.collectAsStateWithLifecycle();val reviewRequest by vm.reviewRequest.collectAsStateWithLifecycle()
- var page by rememberSaveable{mutableStateOf("home")};var addSession by rememberSaveable{mutableIntStateOf(0)};val pageStates=rememberSaveableStateHolder();var addOrigin by rememberSaveable{mutableStateOf("home")};var importOrigin by rememberSaveable{mutableStateOf("home")};var editing by remember{mutableStateOf<Entry?>(null)};var previewIndex by remember{mutableStateOf<Int?>(null)};var budgetDialog by remember{mutableStateOf(false)}
+ var page by rememberSaveable{mutableStateOf("home")};var addSession by rememberSaveable{mutableIntStateOf(0)};val pageStates=rememberSaveableStateHolder();var addOrigin by rememberSaveable{mutableStateOf("home")};var editing by remember{mutableStateOf<Entry?>(null)};var previewIndex by remember{mutableStateOf<Int?>(null)};var budgetDialog by remember{mutableStateOf(false)}
  val snack=remember{SnackbarHostState()};val scope=rememberCoroutineScope();val keyboard=LocalSoftwareKeyboardController.current
- val back:()->Unit={page=when(page){"insights"->"home";"import"->addOrigin;"settings"->"home";"excluded"->"privacy";else->"settings"}}
+ val back:()->Unit={page=when(page){"insights"->"home";"settings"->"home";"excluded"->"privacy";else->"settings"}}
  LaunchedEffect(page){vm.setDraftPageActive(page=="add")}
  LaunchedEffect(notice){if(notice.isNotBlank()){snack.showSnackbar(notice);vm.notice.value=""}}
- LaunchedEffect(reviewRequest,ui.entries,editing,page){val request=reviewRequest;if(request!=null&&editing==null&&page!="add"&&page!="import"){ui.entries.firstOrNull{it.sourceId==request}?.let{entry->page="home";previewIndex=null;editing=entry;vm.consumeReviewRequest()}}}
- BackHandler(page!="home"&&page!="add"&&page!="import",onBack=back)
+ LaunchedEffect(reviewRequest,ui.entries,editing,page){val request=reviewRequest;if(request!=null&&editing==null&&page!="add"){ui.entries.firstOrNull{it.sourceId==request}?.let{entry->page="home";previewIndex=null;editing=entry;vm.consumeReviewRequest()}}}
+ BackHandler(page!="home"&&page!="add",onBack=back)
  ChitTheme(ui.theme,ui.palette,ui.categoryLabels){
   ChitPageTransition(if(page=="add")"add:$addSession"else page){route->
    val screen=route.substringBefore(':')
    pageStates.SaveableStateProvider(route){
   Scaffold(containerColor=MaterialTheme.colorScheme.background,snackbarHost={if(LocalMotionPageActive.current)SnackbarHost(snack)},topBar={
-   if(screen !in listOf("home","add","import","insights"))TopAppBar(title={Text(when(screen){"categories"->"Categories";"messages"->"Messages";"appearance"->"Appearance";"budget"->"Monthly budget";"privacy"->"Privacy & export";"excluded"->"Excluded entries";"intelligence"->"On-device intelligence";else->"Settings"})},navigationIcon={IconButton(onClick=back){ChitIcon("back",if(screen=="settings")"Back to home" else "Back")}},colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.background))
+   if(screen !in listOf("home","add","insights"))TopAppBar(title={Text(when(screen){"categories"->"Categories";"messages"->"Messages";"appearance"->"Appearance";"budget"->"Monthly budget";"privacy"->"Privacy & export";"excluded"->"Excluded entries";"intelligence"->"On-device intelligence";else->"Settings"})},navigationIcon={IconButton(onClick=back){ChitIcon("back",if(screen=="settings")"Back to home" else "Back")}},colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.background))
   },bottomBar={
-   if(screen=="home"||screen=="insights")ChitNavigation(page=screen,onHome={page="home"},onInsights={page="insights"},onAdd={addOrigin=page;addSession++;vm.cancelDraft();page="add"},onImport={importOrigin=page;page="import"})
+   if(screen=="home"||screen=="insights")ChitNavigation(page=screen,onHome={page="home"},onInsights={page="insights"},onAdd={addOrigin=page;addSession++;vm.cancelDraft();page="add"})
   }){padding->
    val layoutDirection=LocalLayoutDirection.current
    val floatingNavigation=screen=="home"||screen=="insights"
@@ -89,9 +89,8 @@ private val LocalCategoryLabels=staticCompositionLocalOf<Map<String,String>>{cat
    if(screen=="add"){
     AddEntryScreen(draft=input,suggestions=preview,analyzing=analyzing,saving=saving,message=draftMessage,answer=answer,categoryLabels=ui.categoryLabels,categoryError=categoryError,
      onDraftChanged=vm::onDraftChanged,onAnalyze={vm.submit(input)},onSave={entries->keyboard?.hide();vm.saveDraftEntries(entries){pageStates.removeState(route);page=addOrigin}},
-     onCancel={keyboard?.hide();vm.cancelDraft();pageStates.removeState(route);page=addOrigin},onAddCategory=vm::addCategory,onClearCategoryError=vm::clearCategoryError,onDismissAnswer={vm.answer.value=""},onImport={importOrigin="add";page="import"},modifier=Modifier.padding(padding).consumeWindowInsets(padding))
-   }else if(screen=="import")StatementImportScreen(vm=vm,onClose={page=importOrigin},onEdit={editing=it;previewIndex=null},modifier=Modifier.padding(padding).consumeWindowInsets(padding))
-   else if(screen=="insights")InsightsScreen(ui,Modifier.padding(contentInsets),bottomContentPadding=padding.calculateBottomPadding(),onEntryClick={editing=it;previewIndex=null})
+     onCancel={keyboard?.hide();vm.cancelDraft();pageStates.removeState(route);page=addOrigin},onAddCategory=vm::addCategory,onClearCategoryError=vm::clearCategoryError,onDismissAnswer={vm.answer.value=""},modifier=Modifier.padding(padding).consumeWindowInsets(padding))
+   }else if(screen=="insights")InsightsScreen(ui,Modifier.padding(contentInsets),bottomContentPadding=padding.calculateBottomPadding(),onEntryClick={editing=it;previewIndex=null})
    else if(screen=="home"){
     val month=LocalDate.now().withDayOfMonth(1).toString();val monthEntries=ui.entries.filter{it.status=="posted"&&it.date>=month&&it.date<=LocalDate.now().toString()};val spent=monthEntries.filter{it.direction=="out"}.sumOf{it.amount};val income=monthEntries.filter{it.direction=="in"}.sumOf{it.amount}
     LazyColumn(Modifier.fillMaxSize().padding(contentInsets),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=12.dp,bottom=padding.calculateBottomPadding()+24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
@@ -111,7 +110,7 @@ private val LocalCategoryLabels=staticCompositionLocalOf<Map<String,String>>{cat
   }
    }
   }
-  editing?.let{e->Editor(e,saving=saving,categoryError=categoryError,onAddCategory=vm::addCategory,onClearCategoryError=vm::clearCategoryError,onDismiss={editing=null},onSave={updated,close->val i=previewIndex;if(i!=null){if(vm.previews.value.getOrNull(i)==e)vm.previews.value=vm.previews.value.toMutableList().apply{set(i,updated)}else vm.notice.value="This preview changed. Open it again to edit.";close()}else if(page=="import"&&updated.id==0L){vm.imports.updateEntry(e,updated);close()}else vm.save(updated){close()}},onDelete=if(e.id>0){{close->vm.delete(e){close()}}}else null)}
+  editing?.let{e->Editor(e,saving=saving,categoryError=categoryError,onAddCategory=vm::addCategory,onClearCategoryError=vm::clearCategoryError,onDismiss={editing=null},onSave={updated,close->val i=previewIndex;if(i!=null){if(vm.previews.value.getOrNull(i)==e)vm.previews.value=vm.previews.value.toMutableList().apply{set(i,updated)}else vm.notice.value="This preview changed. Open it again to edit.";close()}else vm.save(updated){close()}},onDelete=if(e.id>0){{close->vm.delete(e){close()}}}else null)}
   if(budgetDialog)BudgetDialog(ui.budget,onDismiss={budgetDialog=false},onSave={vm.setting("budget",it.toString());budgetDialog=false})
   DuplicateSaveDialog(vm)
  }
@@ -385,8 +384,7 @@ private fun readableDate(day:String)=runCatching{LocalDate.parse(day).format(Dat
  Icon(painter=androidx.compose.ui.res.painterResource(drawable),contentDescription=label,modifier=Modifier.size(24.dp))
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable private fun ChitNavigation(page:String,onHome:()->Unit,onInsights:()->Unit,onAdd:()->Unit,onImport:()->Unit){
+@Composable private fun ChitNavigation(page:String,onHome:()->Unit,onInsights:()->Unit,onAdd:()->Unit){
  val colors=MaterialTheme.colorScheme
  val bar=colors.surfaceContainer
  val ink=colors.onSurfaceVariant
@@ -402,8 +400,8 @@ private fun readableDate(day:String)=runCatching{LocalDate.parse(day).format(Dat
     NavigationDestination("Insights",page=="insights",R.drawable.ic_insights,onInsights,Modifier.weight(1f),colors.primary,colors.onPrimary,ink)
    }
    Box(Modifier.align(Alignment.TopCenter).size(64.dp).clip(AddDiamond).background(accent)
-    .combinedClickable(onClick=onAdd,onLongClick=onImport,onLongClickLabel="Import statement",role=androidx.compose.ui.semantics.Role.Button)
-    .semantics{contentDescription="Add entry. Hold to import a statement"},contentAlignment=Alignment.Center){
+    .clickable(onClick=onAdd,role=androidx.compose.ui.semantics.Role.Button)
+    .semantics{contentDescription="Add entry"},contentAlignment=Alignment.Center){
      Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_symbol_add),null,Modifier.size(28.dp),tint=onAccent)
    }
   }
