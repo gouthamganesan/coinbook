@@ -113,8 +113,8 @@ class ChitViewModel(app:Application,private val savedState:SavedStateHandle):And
   val labels=ui.value.categoryLabels
   when(result.optString("kind")){
    "entries"->{val list=groundedEntries(text,result,labels);previews.value=list;if(list.isEmpty())draftMessage.value="Add an amount, like “250 coffee”."}
-   "ask"->answer.value=ledgerAnswer(text,result,ui.value.entries,labels,ui.value.budget)
-   else->draftMessage.value="Add an amount, like “250 coffee”."
+   "ask"->if(unanswerable(text))draftMessage.value=CANNOT_ANSWER else answer.value=ledgerAnswer(text,result,ui.value.entries,labels,ui.value.budget)
+   else->draftMessage.value=if(text.trim().endsWith("?"))CANNOT_ANSWER else "Add an amount, like “250 coffee”."
   }
  }
  /**
