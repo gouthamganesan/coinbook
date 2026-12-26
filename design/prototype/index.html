@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Podhum prototype</title>
+<meta name="claude:search" content="Clickable Android prototype of a private expense ledger. Type a sentence to add spending, check uncertain bank messages one at a time, see what is left today, and browse a month calendar. Green day-calendar look. A budget tracker redesign with sample data.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=add,arrow_back,calendar_month,category,check,chevron_left,chevron_right,close,delete,directions_car,download,edit,favorite,group,inbox,local_cafe,local_gas_station,local_parking,home,movie,payments,receipt_long,replay,restaurant,settings,shopping_bag,shopping_basket,today,visibility_off&display=block">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<aside id="guide" aria-label="Prototype guide"></aside>
+<div class="phone" id="phone">
+  <main id="view" tabindex="-1"></main>
+  <div id="bar"></div>
+  <nav id="nav" aria-label="Main"></nav>
+  <div id="over"></div>
+  <div id="snack" role="status"></div>
+</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
