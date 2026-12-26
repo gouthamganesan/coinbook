@@ -44,7 +44,7 @@ Expense apps usually ask for one of two things: your patience, to type in every 
 
 ## How it works
 
-<img src="docs/how-it-works.png" alt="Flowchart. Bank SMS: passcodes are dropped, then known wording is read by regex and anything else by Gemini Nano. If the date and category are sure it goes to the ledger; if not, it waits in the Check tab for you. Typed sentences are read by Gemini Nano, or plain rules, and you review them before saving. The ledger is SQLite on the phone, and code adds up every total." width="100%">
+<img src="docs/message-flow.png" alt="Flowchart. Bank SMS: passcodes are dropped, then known wording is read by regex and anything else by Gemini Nano. If the date and category are sure it goes to the ledger; if not, it waits in the Check tab for you. Typed sentences are read by Gemini Nano, or plain rules, and you review them before saving. The ledger is SQLite on the phone, and code adds up every total." width="100%">
 
 **The model reads; it never does the maths.** Gemini Nano handles wording. Code does every sum, and an amount is accepted only if it appears in the message or sentence it came from.
 
@@ -86,7 +86,7 @@ Everything is in [`app/src/main/java/dev/goutham/chit`](app/src/main/java/dev/go
 
 The app was called Chit, then Podhum. The package is still `dev.goutham.chit`, because changing it would install a separate, empty app. Older notes in `docs/` describe 0.4.x, including the statement import removed in 0.5.0.
 
-To redraw the icon, run `scripts/render_icon.sh`; for the banner, `python3 docs/generate_banner.py`; for the how-it-works picture, `scripts/render_how_it_works.sh`.
+To redraw the icon, run `scripts/render_icon.sh`; for the banner, `python3 docs/generate_banner.py`; for the message flow diagram, `scripts/render_message_flow.sh`.
 
 </details>
 
