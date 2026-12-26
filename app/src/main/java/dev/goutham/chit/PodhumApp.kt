@@ -1,11 +1,14 @@
 package dev.goutham.chit
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -63,8 +67,9 @@ private enum class Tab(val label:String,val icon:Int){TODAY("Today",R.drawable.i
       Tab.MONTH->MonthScreen(ui,onEntry={if(it.status=="review"){focus=it.sourceId;tab=Tab.CHECK}else editing=it.id},onCheck={focus=null;tab=Tab.CHECK})
      }
     }}}
-    Column(Modifier.background(p.sheet)){
-     if(tab!=Tab.CHECK)Composer(if(tab==Tab.MONTH)"Ask about your spending" else "What did you spend?"){vm.cancelDraft();page="add"}
+    Column(Modifier.background(p.tint)){
+     HorizontalDivider(thickness=1.dp,color=p.line)
+     if(tab!=Tab.CHECK)Composer(if(tab==Tab.MONTH)"Ask about your spending" else "What did you spend?",if(tab==Tab.MONTH)R.drawable.ic_symbol_spark else R.drawable.ic_symbol_add){vm.cancelDraft();page="add"}
      Tabs(tab,ui.entries.count{it.status=="review"}){focus=null;tab=it}
     }
    }
@@ -96,9 +101,13 @@ private fun readingLine(ui:UiState,processing:Boolean):String?=when{
  else->null
 }
 
-@Composable private fun Composer(text:String,onClick:()->Unit){val p=LocalPaper.current
- Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp).heightIn(min=56.dp),shape=RoundedCornerShape(28.dp),color=p.accent,contentColor=p.onAccent){
-  Row(Modifier.padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){Symbol(R.drawable.ic_symbol_edit);Text(text,style=MaterialTheme.typography.bodyLarge)}
+@Composable private fun Composer(text:String,@DrawableRes icon:Int,onClick:()->Unit){val p=LocalPaper.current
+ // Looks like the empty field it opens, and shares one panel with the tabs instead of floating over the page.
+ Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().padding(start=12.dp,end=12.dp,top=12.dp).heightIn(min=56.dp).semantics{role=Role.Button},shape=RoundedCornerShape(28.dp),color=p.sheet,contentColor=p.quiet,border=BorderStroke(1.dp,p.line)){
+  Row(Modifier.padding(start=20.dp,end=8.dp,top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+   Text(text,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight(400))
+   Box(Modifier.size(40.dp).clip(CircleShape).background(p.accent),contentAlignment=Alignment.Center){Symbol(icon,tint=p.onAccent)}
+  }
  }
 }
 @Composable private fun Tabs(selected:Tab,waiting:Int,onSelect:(Tab)->Unit){val p=LocalPaper.current

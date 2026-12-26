@@ -4,7 +4,9 @@ import java.time.LocalDate
 
 /** Added when the owner counts a waiting message. Only these entries teach a wording; the model's own guesses never do. */
 internal const val CONFIRMED="Confirmed by you"
-private fun confirmed(e:Entry)=e.status=="posted"&&e.splitId==null&&e.sourceId?.startsWith("sms:")==true&&(CONFIRMED in e.note||e.note.startsWith("Nano could not determine"))
+/** Marks entries filed together to clear Check. They count in totals, but say nothing about the payee or the wording. */
+internal const val FILED_TOGETHER="Filed together"
+private fun confirmed(e:Entry)=e.status=="posted"&&FILED_TOGETHER !in e.note&&e.splitId==null&&e.sourceId?.startsWith("sms:")==true&&(CONFIRMED in e.note||e.note.startsWith("Nano could not determine"))
 
 private val bankCode=Regex("HDFC|ICICI|SBI|AXIS|KOTAK|IDFC|FED(?:BK|BNK)|YESB|INDUS|INDB|DBS|PNB|BARB|BOB|CNRB|CANB|UNIONB|IOB|KVB|CUB|RBL|AUBANK|IDBI|BOI|SCB|HSBC|CITI|AMEX")
 /** The bank behind a registered header such as AD-HDFCBK-S; null for phone numbers, shops and anything else. */

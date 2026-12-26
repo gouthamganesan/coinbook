@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
  namespace = "dev.goutham.chit"
  compileSdk = 36
- defaultConfig { applicationId = "dev.goutham.chit"; minSdk = 31; targetSdk = 36; versionCode = 10; versionName = "0.6.1"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
+ defaultConfig { applicationId = "dev.goutham.chit"; minSdk = 31; targetSdk = 36; versionCode = 11; versionName = "0.6.2"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  buildFeatures { compose = true }
  testOptions { unitTests.isIncludeAndroidResources = true }

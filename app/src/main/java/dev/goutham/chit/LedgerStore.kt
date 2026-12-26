@@ -144,7 +144,7 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,6) {
   // Both parts of one payment can match the same entry; ask about it once.
   refuseConflicts(conflicts.filterIndexed{i,(e,_)->e.splitId==null||conflicts.take(i).none{it.first.splitId==e.splitId}},allowLikelyDuplicates)
   val waiting=existing.filter{it.status=="review"&&it.sourceId?.startsWith("sms:")==true}.map{it.id}.toSet()
-  rows.forEach{e->writeEntry(db,if(e.id in waiting&&e.status=="posted"&&CONFIRMED !in e.note)e.copy(note=if(e.note.isBlank())CONFIRMED else "${e.note} · $CONFIRMED")else e)}
+  rows.forEach{e->writeEntry(db,if(e.id in waiting&&e.status=="posted"&&CONFIRMED !in e.note)e.copy(note=if(e.note.isBlank())CONFIRMED else "${e.note} · $CONFIRMED")else e.copy(note=e.note.replace(FILED_TOGETHER,CONFIRMED)))}
  }
  fun splitParts(splitId:String):List<Entry> =splitParts(entries(),splitId)
  private fun splitParts(rows:List<Entry>,splitId:String)=rows.filter{it.splitId==splitId}.sortedBy{it.id}

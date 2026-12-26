@@ -18,11 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
@@ -59,7 +56,7 @@ import kotlin.math.abs
     if(rows.isEmpty())item(key="day:none"){Text("Nothing recorded.",side.padding(bottom=12.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)}
     else items(rows,key={"day:${it.id}"}){e->Box(side){EntryRow(e,divider=e!==rows.last()){onEntry(e)}}}
    }
-   item(key="compare"){Text(buildAnnotatedString{comparison(m,month==current)?.let{withStyle(SpanStyle(color=p.ink,fontWeight=FontWeight(600))){append(it)};append(" ")};append("Stronger shade means more spent.")},side.padding(top=12.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)}
+   comparison(m,month==current)?.let{line->item(key="compare"){Text(line,side.padding(top=12.dp),style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight(600))}}
    if(m.waiting>0)item(key="waiting"){StatusRow(if(m.waiting==1)"1 in this month isn’t counted yet" else "${m.waiting} in this month aren’t counted yet",R.drawable.ic_symbol_inbox,side.padding(top=8.dp),onCheck)}
    if(groups.isEmpty())item(key="empty"){EmptyNote(R.drawable.art_month,"Nothing spent this month.",side)}
    else{

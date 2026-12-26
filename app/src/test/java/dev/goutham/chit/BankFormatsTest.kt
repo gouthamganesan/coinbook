@@ -38,6 +38,11 @@ class BankFormatsTest {
 }
 class PayeeMemoryTest {
  private fun past(title:String,category:String,date:String="2026-12-20",status:String="posted",id:Long=1,direction:String="out",note:String="",split:String?=null)=Entry(id=id,amount=100,title=title,category=category,date=date,status=status,direction=direction,note=note,splitId=split)
+ @Test fun entriesFiledTogetherTeachNothing(){
+  val real=Entry(id=1,amount=100,title="MEENA R",category="people",date="2026-11-01");val bulk=Entry(id=2,amount=100,title="MEENA R",category="other",date="2026-12-01",note="Rs.1.00 from SMS · $FILED_TOGETHER")
+  val next=Entry(amount=200,title="MEENA R",category="other",date="2026-12-20")
+  assertNull(rememberedCategory(next,listOf(bulk),categories));assertEquals("people",rememberedCategory(next,listOf(real,bulk),categories))
+ }
  private fun recall(title:String,vararg h:Entry,direction:String="out",labels:Map<String,String> = categories)=rememberedCategory(Entry(amount=200,title=title,direction=direction),h.toList(),labels)
  @Test fun theLatestChoiceWins(){
   assertEquals("people",recall("MEENA R",past("Meena R","people")));assertEquals("other",recall("MEENA R",past("Meena R","other")))

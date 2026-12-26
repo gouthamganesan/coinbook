@@ -52,7 +52,7 @@ internal fun BankFacts.entry(s:Sms)=Entry(amount=amount,title=title,category=cat
 /** How the owner last filed this payee, or null when they never did, left it out, or split it. */
 internal fun rememberedCategory(e:Entry,history:List<Entry>,labels:Map<String,String>):String?{
  val key=nameTokens(e.title).joinToString("");if(key.length<3)return null
- val last=history.filter{it.id!=e.id&&it.direction==e.direction&&(it.status=="posted"||it.status=="excluded"&&!it.note.startsWith("Duplicate of"))&&nameTokens(it.splitTitle?:it.title).joinToString("")==key}
+ val last=history.filter{it.id!=e.id&&FILED_TOGETHER !in it.note&&it.direction==e.direction&&(it.status=="posted"||it.status=="excluded"&&!it.note.startsWith("Duplicate of"))&&nameTokens(it.splitTitle?:it.title).joinToString("")==key}
   .maxWithOrNull(compareBy<Entry>{it.date}.thenBy{it.occurredAt?:0L}.thenBy{it.id})?:return null
  return last.category.takeIf{last.status=="posted"&&last.splitId==null&&it in labels}
 }
