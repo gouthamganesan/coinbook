@@ -54,6 +54,28 @@ class AskTest {
   val c=ask("compare this month with last month")!!;assertEquals("₹15,050",c.value);assertEquals("more this month than last month, by the same day",c.label)
   assertEquals("₹0",ask("how much on fuel this month?")!!.value)
  }
+ private val more=listOf(e(480,"2026-12-24","KAVERI STORES","groc"),e(2500,"2026-12-05","LAKSHMI S","people").copy(details="maid salary",paymentMethod="UPI"),e(1800,"2026-12-10","SAMPLE PETS","shop").copy(details="dog food"),e(600,"2026-12-19","MEENA R","people"),e(300,"2026-12-22","MEENA R","people","in"),e(15000,"2026-12-03","Landlord","rent"),e(900,"2026-11-20","Third Wave"),e(5000,"2026-12-01","Office","salary","in"))
+ private fun read(q:String)=readAsk(q,categories,more.map{it.title}.distinct(),today,more)
+ private fun reads(q:String,value:String,label:String?=null){assertTrue("a question: $q",isQuestion(q,today));val a=read(q)?.let{answerAsk(it,more,categories,3_000_000,today)};assertNotNull("not understood: $q",a);assertEquals(q,value,a!!.value);if(label!=null)assertEquals(q,label,a.label)}
+ @Test fun theOwnersOwnWordsAreLookedUp(){
+  reads("how much did I spend on my dog?","₹1,800","spent on “dog” this month, 1 payment");reads("how much on dog food?","₹1,800");reads("how much did I give the maid?","₹2,500")
+  reads("how much at kavery?","₹480");reads("where did I spend 480?","₹480","to KAVERI STORES, Thu, 24 Dec");reads("what was the 1800 for?","₹1,800")
+ }
+ @Test fun questionsThatUsedToShowTheMonthTotal(){
+  reads("how much without rent?","₹5,380","spent without rent this month, 4 payments");reads("how much did I spend apart from rent and people?","₹2,280")
+  reads("how much on upi?","₹2,500","spent by UPI this month, 1 payment");reads("how much did I spend on weekends?","₹3,100")
+  reads("what percentage of my spending is rent?","74%");reads("how many days did I not spend anything?","21");reads("how much did I save this month?","₹15,080","more went out than came in this month")
+  reads("how much can I spend today?","₹1,603");reads("what's left for today?","₹1,603");reads("how much did I spend in the first week of december?","₹17,500")
+  reads("who sent me money?","₹5,000");reads("how much did Meena send me?","₹300","received from MEENA R this month, 1 payment")
+  reads("did I spend more than last month?","₹19,480","more this month than last month, by the same day");reads("how much do I usually spend on groceries?","₹480")
+ }
+ @Test fun aReadingThatFoundNothingToLookForIsNotAnswered(){
+  // What Nano returns when it doesn't recognise the thing asked about. This used to become the whole month's total.
+  val blank=JSONObject("""{"kind":"ask","metric":"sum","categories":[],"merchant":"","direction":"out"}""")
+  for(q in listOf("how much on swiggy?","how much does Meena owe me?","what are my recurring payments?","how much without swiggy?")){assertNull(q,read(q));assertFalse(q,modelAsk(q,blank,categories,today).understood())}
+  assertTrue(modelAsk("how much for the cab?",JSONObject("""{"kind":"ask","categories":["ride"]}"""),categories,today).understood())
+  val said=notUnderstood("how much on swiggy?",categories,more,today);assertEquals("",said.value);assertTrue(said.label,"“swiggy”" in said.label)
+ }
  @Test fun unknownWordsGoToTheModel(){
   for(q in listOf("how much on my dog?","how much did I give the maid?"))assertNull(q,ask(q))
   // Its reading picks the shop; the dates still come from the words.

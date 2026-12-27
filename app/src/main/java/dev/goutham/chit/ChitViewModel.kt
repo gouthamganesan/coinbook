@@ -123,16 +123,23 @@ class ChitViewModel(app:Application,private val savedState:SavedStateHandle):And
   suspend fun <T> nano(limit:Long,read:suspend ()->T):T?=try{withTimeout(limit){read()}}catch(e:CancellationException){currentCoroutineContext().ensureActive();null}catch(_:Exception){null}
   suspend fun words():LedgerAnswer?{val digest=ledgerDigest(text,state.entries,labels,state.budget,limits=state.categoryBudgets);return nano(25_000){engine.explain(text,digest)}?.let{groundedSentence(it,digest,text)}?.let{LedgerAnswer("",it,emptyList())}}
   if(isOpenQuestion(text))words()?.let{return it}
-  readAsk(text,labels,payees)?.let{return answerAsk(it,state.entries,labels,state.budget,limits=state.categoryBudgets)}
-  val q=nano(15_000){engine.ask(text,payees.take(80))}?:return null
-  return if(q.optString("kind")=="ask")answerAsk(modelAsk(text,q,labels),state.entries,labels,state.budget,limits=state.categoryBudgets)else words()
+  readAsk(text,labels,payees,entries=state.entries.filter{it.status=="posted"})?.let{return answerAsk(it,state.entries,labels,state.budget,limits=state.categoryBudgets)}
+  val q=nano(15_000){engine.ask(text,payees.take(80))}
+  if(q!=null&&q.optString("kind")!="ask")words()?.let{return it}
+  return modelAnswer(text,q)
+ }
+ /** The model may only pick what to look for. When it finds nothing to look for, say so; a total for something else is worse than no answer. */
+ private fun modelAnswer(text:String,q:JSONObject?):LedgerAnswer{
+  val state=ui.value;val labels=state.categoryLabels
+  val ask=q?.takeIf{it.optString("kind")=="ask"}?.let{modelAsk(text,it,labels,payees=state.entries.map{e->e.title}.distinct())}?.takeIf{it.understood()}
+  return if(ask==null)notUnderstood(text,labels,state.entries)else answerAsk(ask,state.entries,labels,state.budget,limits=state.categoryBudgets)
  }
  private fun applyTypedResult(text:String,result:JSONObject){
   val labels=ui.value.categoryLabels
   when(result.optString("kind")){
    "entries"->{val list=groundedEntries(text,result,labels);previews.value=list;if(list.isEmpty())draftMessage.value="Add an amount, like “250 coffee”."}
    "answered"->(result.opt("answer") as? LedgerAnswer).let{answer.value=it;if(it==null)draftMessage.value=CANNOT_ANSWER}
-   "ask"->answer.value=answerAsk(modelAsk(text,result,labels),ui.value.entries,labels,ui.value.budget,limits=ui.value.categoryBudgets)
+   "ask"->answer.value=modelAnswer(text,result)
    else->draftMessage.value=if(text.trim().endsWith("?"))CANNOT_ANSWER else "Add an amount, like “250 coffee”."
   }
  }
