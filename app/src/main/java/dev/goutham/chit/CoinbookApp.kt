@@ -22,13 +22,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 
 /** Things only the activity can do. */
 internal class PhoneActions(val scan:()->Unit,val export:()->Unit,val alerts:()->Unit)
 
+private const val NOTICE_MILLIS=3_000L
 private enum class Tab(val label:String,val icon:Int){TODAY("Today",R.drawable.ic_symbol_today),CHECK("Check",R.drawable.ic_symbol_inbox),MONTH("Month",R.drawable.ic_symbol_calendar)}
 
 @Composable internal fun CoinbookApp(vm:ChitViewModel,phone:PhoneActions){
@@ -40,12 +43,14 @@ private enum class Tab(val label:String,val icon:Int){TODAY("Today",R.drawable.i
  // 0 is a new entry. Sheets hold IDs, so they always show the current row.
  var editing by rememberSaveable{mutableStateOf<Long?>(null)};var splitting by rememberSaveable{mutableStateOf<Long?>(null)};var splitCategory by rememberSaveable{mutableStateOf<String?>(null)}
  var adding by rememberSaveable{mutableStateOf<String?>(null)}
- val snack=remember{SnackbarHostState()};val states=rememberSaveableStateHolder()
+ val access=LocalAccessibilityManager.current;val snack=remember{SnackbarHostState()};val states=rememberSaveableStateHolder()
  val showDay:(LocalDate)->Unit={dayText=if(it==today)"" else it.toString();tab=Tab.TODAY}
 
  LaunchedEffect(page){vm.setDraftPageActive(page=="add")}
  LaunchedEffect(notice){notice?.let{n->
-  val result=snack.showSnackbar(n.text,if(n.undo!=null)"Undo" else null,duration=if(n.undo!=null)SnackbarDuration.Long else SnackbarDuration.Short)
+  // Three seconds, or longer when an accessibility setting asks for more time.
+  val stay=access?.calculateRecommendedTimeoutMillis(NOTICE_MILLIS,containsText=true,containsControls=n.undo!=null)?:NOTICE_MILLIS
+  val result=withTimeoutOrNull(stay){snack.showSnackbar(n.text,if(n.undo!=null)"Undo" else null,duration=SnackbarDuration.Indefinite)}
   if(result==SnackbarResult.ActionPerformed)n.undo?.let(vm::undo)
   if(vm.notice.value===n)vm.notice.value=null
  }}

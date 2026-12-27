@@ -1,6 +1,7 @@
 package dev.goutham.chit
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -51,7 +52,7 @@ internal class SaveRepeat(val duplicate:EntryDuplicate,val again:()->Unit)
  val dirty=amount!=startAmount||title!=entry.title||category!=entry.category||way!=entry.direction||date!=entry.date||time!=entry.transactionTime.orEmpty()||method!=entry.paymentMethod||ref!=entry.transactionRef||details!=entry.details
  val likely=rememberLikely(entry.copy(amount=typedPaise(amount)?:entry.amount,title=title,direction=way,date=date,transactionTime=time.ifBlank{null}),ui,settle=250).orEmpty().filter{it!="other"}
 
- PaperSheet(if(fresh)"New entry" else "Edit entry",onDismiss,canClose={if(dirty&&!saving)asking="close";!dirty}){close->
+ PaperSheet(if(fresh)"New entry" else "Edit entry",onDismiss,canClose={if(dirty&&!saving)asking="close";!dirty},scrolls=false){close->
   fun submit(status:String,message:(Entry)->String,allowRepeat:Boolean=false,then:()->Unit={close(onDismiss)}){
    val paise=if(part)entry.amount else typedPaise(amount)
    if(paise==null){amountError="Enter an amount above zero, with up to 2 decimals.";amountFocus.requestFocus();return}
@@ -62,6 +63,7 @@ internal class SaveRepeat(val duplicate:EntryDuplicate,val again:()->Unit)
   fun join(){vm.join(entry){close(onDismiss)}}
   fun edited(){repeat=null}
 
+  Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState())){
   val original=remember(entry,ui.entries){originalOf(entry,ui.entries)};val copies=remember(entry,ui.entries){if(fresh)emptyList() else ui.entries.filter{originalOf(it,ui.entries)?.id==entry.id}}
   if(original!=null)LinkNote("Duplicate of ${(original.splitTitle?:original.title).ifBlank{"another payment"}}, ${inr(original.paid)}, ${dayLabel(original.date)}. Only the original can count.","See the original",!dirty&&!saving){close{onOpen(original)}}
   else if(entry.status=="excluded"&&CARD_BILL in entry.note)LinkNote("This paid your card bill. Purchases on the card are already counted.")
@@ -98,20 +100,33 @@ internal class SaveRepeat(val duplicate:EntryDuplicate,val again:()->Unit)
   OriginalWords(entry,Modifier.padding(top=12.dp))
   repeat?.let{RepeatNote(it,Modifier.padding(top=12.dp).bringIntoViewRequester(repeatView),!saving)}
 
-  PrimaryButton(if(fresh)"Save entry" else "Save changes",Modifier.padding(top=20.dp),busy=saving){if(!fresh&&!dirty)close(onDismiss)else submit(entry.status,{if(fresh)"${inr(it.amount)} saved" else "Changes saved"})}
+  // Things to do to the payment itself. They act at once and rarely, so they sit apart from saving an edit and say what they do.
   if(!fresh){
-   if(!part&&entry.status=="posted"&&entry.amount>1)QuietButton("Split into two",Modifier.fillMaxWidth().padding(top=8.dp),enabled=!saving){if(dirty)submit(entry.status,{"Changes saved"}){close{onSplit(entry)}}else close{onSplit(entry)}}
-   Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)){
-    if(entry.status=="excluded")QuietButton("Count it again",Modifier.weight(1f).fillMaxHeight(),enabled=!saving){submit("posted",{"Counted again"})}
-    else QuietButton("Don’t count",Modifier.weight(1f).fillMaxHeight(),enabled=!saving){submit("excluded",{"Left out of your budget"})}
-    if(!part)QuietButton("Delete",Modifier.weight(1f).fillMaxHeight(),danger=true,enabled=!saving){vm.delete(entry){close(onDismiss)}}
-   }
+   SectionTitle("This payment")
+   if(entry.status=="excluded")ActionRow("Count it",R.drawable.ic_symbol_add,"Adds it back to your budget",!saving){submit("posted",{"Counted again"})}
+   if(!part&&entry.status=="posted"&&entry.amount>1)ActionRow("Split into two",R.drawable.ic_symbol_split,"For two categories in one payment",!saving){if(dirty)submit(entry.status,{"Changes saved"}){close{onSplit(entry)}}else close{onSplit(entry)}}
+   if(entry.status!="excluded")ActionRow("Don’t count it",R.drawable.ic_symbol_hide,"Stays in your records, out of your budget",!saving,last=part){submit("excluded",{"Left out of your budget"})}
+   if(!part)ActionRow("Delete",R.drawable.ic_symbol_delete,"Removes it from your records",!saving,last=true,danger=true){vm.delete(entry){close(onDismiss)}}
   }
+  }
+  // Always in reach, and only there when there is something to save.
+  AnimatedVisibility(fresh||dirty){PrimaryButton(if(fresh)"Save entry" else "Save changes",Modifier.padding(top=12.dp),busy=saving){submit(entry.status,{if(fresh)"${inr(it.amount)} saved" else "Changes saved"})}}
 
   if(open=="category")CategorySheet(category,likely,onDismiss={open="";vm.clearCategoryError()},onNew={name->vm.addCategory(name){category=it;open=""}},newError=categoryError){category=it;open=""}
   if(open=="date")DayDialog(date,{open=""}){date=it;open="";edited()}
   if(open=="time")ClockDialog(time.ifBlank{messageClock(entry.copy(date=date)).orEmpty()},{open=""}){time=it;open="";edited()}
   if(asking.isNotEmpty())DiscardDialog({asking=""}){val join=asking=="join";asking="";if(join)join()else close(onDismiss)}
+ }
+}
+
+@Composable private fun ActionRow(title:String,@DrawableRes icon:Int,what:String,enabled:Boolean,last:Boolean=false,danger:Boolean=false,onClick:()->Unit){
+ val p=LocalPaper.current;val ink=if(danger)p.red else p.ink
+ Column(Modifier.fillMaxWidth().clickable(enabled,role=Role.Button,onClick=onClick)){
+  Row(Modifier.fillMaxWidth().heightIn(min=60.dp).padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
+   Symbol(icon,tint=if(danger)p.red else p.quiet)
+   Column(Modifier.weight(1f)){Text(title,color=ink,style=MaterialTheme.typography.bodyLarge);Text(what,color=p.quiet,style=MaterialTheme.typography.bodySmall)}
+  }
+  if(!last)HorizontalDivider(color=p.line)
  }
 }
 
