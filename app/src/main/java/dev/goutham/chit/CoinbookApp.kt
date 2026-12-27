@@ -87,9 +87,9 @@ private enum class Tab(val label:String,val icon:Int){TODAY("Today",R.drawable.i
     "add"->AddPage(ui,vm,onClose={vm.cancelDraft();page=""},onByHand={vm.cancelDraft();page="";editing=0L},onSaved={rows->page="";rows.firstOrNull()?.let{r->LocalDate.parse(r.date).let{showDay(if(it>today)today else it)}}},onEntry={editing=it.id})
     else->SettingsPages(shown,ui,vm,phone,onOpen={page=it},onClose={page=if(shown=="settings")"" else "settings"},onEntry={editing=it.id})
    }}
-   // Always clear of the next button: at the top while working through Check, above the add button elsewhere.
-   val top=page.isEmpty()&&tab==Tab.CHECK
-   SnackbarHost(snack,if(top)Modifier.align(Alignment.TopCenter).padding(top=WindowInsets.statusBars.asPaddingValues().calculateTopPadding())else Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding().padding(bottom=if(page.isNotEmpty())72.dp else 152.dp)){data->
+   // Just above whatever is at the bottom: a page's button, the tabs alone in Check, or the add button and tabs.
+   val clear=when{page.isNotEmpty()->72.dp;tab==Tab.CHECK->84.dp;else->152.dp}
+   SnackbarHost(snack,Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding().padding(bottom=clear)){data->
     Snackbar(data,Modifier.padding(horizontal=12.dp),shape=RoundedCornerShape(12.dp),containerColor=p.snack,contentColor=p.onSnack,actionColor=p.snackAction)
    }
   }
