@@ -80,8 +80,11 @@ private enum class Tab(val label:String,val icon:Int){TODAY("Today",R.drawable.i
      Tabs(tab,ui.toCheck){focus=null;tab=it}
     }
    }
+   // The deeper page is always on top and the other stays solid under it, so the tabs never show through between two pages.
    AnimatedContent(page,transitionSpec={
-    val rise=tween<androidx.compose.ui.unit.IntOffset>(240);(if(targetState.isEmpty())fadeIn(tween(1))else fadeIn(tween(160))+slideInVertically(rise){it/24}) togetherWith (fadeOut(tween(140))) using null
+    val rise=tween<androidx.compose.ui.unit.IntOffset>(240);val deeper=pageDepth(targetState)>=pageDepth(initialState)
+    if(deeper)ContentTransform(fadeIn(tween(160))+slideInVertically(rise){it/24},ExitTransition.KeepUntilTransitionsFinished,pageDepth(targetState)+.5f,null)
+    else ContentTransform(EnterTransition.None,fadeOut(tween(140)),pageDepth(targetState).toFloat(),null)
    },label="Pages"){shown->when(shown){
     ""->Unit
     "add"->AddPage(ui,vm,onClose={vm.cancelDraft();page=""},onByHand={vm.cancelDraft();page="";editing=0L},onSaved={rows->page="";rows.firstOrNull()?.let{r->LocalDate.parse(r.date).let{showDay(if(it>today)today else it)}}},onEntry={editing=it.id})
@@ -101,6 +104,9 @@ private enum class Tab(val label:String,val icon:Int){TODAY("Today",R.drawable.i
    if(entry==null){if(ui.loaded)LaunchedEffect(id){splitting=null}}else key(id){SplitSheet(entry,ui,vm,firstCategory=splitCategory,onDismiss={splitting=null})}}
  }
 }
+
+/** The tabs, then a page over them, then a page opened from Settings. */
+private fun pageDepth(page:String)=when(page){""->0;"add","settings"->1;else->2}
 
 private fun readingLine(ui:UiState,processing:Boolean):String?=when{
  processing&&ui.pending>0->"Reading ${ui.pending} bank ${if(ui.pending==1)"message" else "messages"}"
