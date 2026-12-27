@@ -196,6 +196,14 @@ internal fun notUnderstood(text:String,labels:Map<String,String>,entries:List<En
  val odd=strangers(askParts(text,today).rest,labels,entries.map{it.title}.distinct()).filter{w->entries.none{mentions(it,w)}}
  return LedgerAnswer("",if(odd.isEmpty())CANNOT_ANSWER else "Couldn’t match ${odd.take(2).joinToString(" or "){"“$it”"}} to anything in your records. Try a shop, a category or some dates.",emptyList())
 }
+/** A payee known only from payments still in Check: say what is waiting, since nothing has been counted for them yet. */
+internal fun waitingAnswer(text:String,labels:Map<String,String>,entries:List<Entry>,today:LocalDate=LocalDate.now()):LedgerAnswer?{
+ val (waiting,rest)=entries.partition{it.status=="review"}
+ val asked=strangers(askParts(text,today).rest,labels,rest.map{it.title}.distinct())
+ val hits=waiting.filter{e->nameTokens(e.title).any{t->asked.any{w->t==w||w.length>=5&&nearly(t,w)}}}.ifEmpty{return null}
+ val one=hits.singleOrNull()
+ return LedgerAnswer("",if(one!=null)"${inr(one.amount)} ${if(one.direction=="in")"from" else "to"} ${one.title.trim()} is waiting in Check, so it isn’t counted yet." else "${hits.size} payments matching that are waiting in Check, so they aren’t counted yet.",hits.sortedByDescending{it.date}.take(5))
+}
 /** Words that shape a question without naming what it is about. */
 private val askVocabulary=("how much many often did do does have has had been be is are was were am the an my me we our us all any and or of on at to from for with in by it that this what which where show list tell see find so ok please just only "+
  "spend spent spending spends spendings paid pay paying payment payments transaction transactions purchase purchases expense expenses expenditure bought buy cost costs money total totals amount count number times time sum entries entry entries order orders ordered ride rides trip trips bill bills everything anything things stuff "+
@@ -284,15 +292,23 @@ internal fun ledgerDigest(text:String,entries:List<Entry>,labels:Map<String,Stri
   if(limits.isNotEmpty())appendLine("Category budgets this month: "+limits.map{(id,l)->"${labels[id]?:"Other"} "+limitLine(posted.filter{it.direction=="out"&&it.category==id&&it.date.startsWith(today.toString().take(7))}.sumOf{it.amount},l)}.joinToString("; ")+".")
   for(s in spans){val rows=posted.filter{it.date>=s.from.toString()&&it.date<=s.to.toString()};val out=rows.filter{it.direction=="out"};if(rows.isEmpty()){appendLine("${s.label}: nothing recorded.");continue}
    val sum=out.sumOf{it.amount};appendLine("${s.label}: spent ${wholeInr(sum)} in ${out.size} payments; received ${wholeInr(rows.filter{it.direction=="in"}.sumOf{it.amount})}.")
-   appendLine(" By category: "+out.groupBy{labels[it.category]?:"Other"}.map{(k,v)->Triple(k,v.sumOf{it.amount},v.size)}.sortedByDescending{it.second}.take(8).joinToString("; "){(k,v,n)->"$k ${wholeInr(v)} ($n payments, ${if(sum==0L)0 else v*100/sum}%)"})
-   appendLine(" Most paid: "+out.groupBy{it.title.trim().lowercase()}.values.map{it.first().title.trim() to it.sumOf{e->e.amount}}.sortedByDescending{it.second}.take(6).joinToString("; "){(k,v)->"$k ${wholeInr(v)}"})
-   appendLine(" Largest: "+out.sortedByDescending{it.amount}.take(4).joinToString("; "){"${it.title.trim()} ${wholeInr(it.amount)} on ${shortDay(LocalDate.parse(it.date),today)}"})
+   appendLine(" Category totals, each many payments added up: "+out.groupBy{labels[it.category]?:"Other"}.map{(k,v)->Triple(k,v.sumOf{it.amount},v.size)}.sortedByDescending{it.second}.take(8).joinToString("; "){(k,v,n)->"$k ${wholeInr(v)} ($n payments, ${if(sum==0L)0 else v*100/sum}%)"})
+   appendLine(" Payee totals: "+out.groupBy{it.title.trim().lowercase()}.values.map{it.first().title.trim() to it.sumOf{e->e.amount}}.sortedByDescending{it.second}.take(6).joinToString("; "){(k,v)->"$k ${wholeInr(v)}"})
+   appendLine(" $LARGEST "+out.sortedByDescending{it.amount}.take(4).joinToString("; "){"${it.title.trim()} ${wholeInr(it.amount)} on ${shortDay(LocalDate.parse(it.date),today)}"})
   }
  }
+}
+private const val LARGEST="Largest single payments:"
+private val sentenceEnd=Regex("(?<=[.!?])(?<!\\b(?:Mr|Mrs|Ms|Dr|St|Ltd|Pvt|Co|No)\\.)\\s+")
+private val topPayment=Regex("(?i)\\b(?:single|largest|biggest|highest|most\\s+expensive)(?:\\s+(?:single|individual|one))*\\s+(?:payment|purchase|transaction)\\b")
+/** A category's total is a real figure but not a payment, so "the largest payment was" has to give the largest payment. */
+private fun truePayments(answer:String,digest:String):String{
+ val amount=Regex("₹[\\d,]*\\d");val largest=digest.lines().filter{LARGEST in it}.mapNotNull{amount.find(it.substringAfter(LARGEST))?.value}
+ return answer.split(sentenceEnd).filter{s->!topPayment.containsMatchIn(s)||amount.findAll(s).any{it.value in largest}}.joinToString(" ")
 }
 /** Every number in the model's sentence has to be one it was given. */
 internal fun groundedSentence(sentence:String,digest:String,question:String):String?{
  val number=Regex("\\d[\\d,]*(?:\\.\\d+)?");fun all(s:String)=number.findAll(s).map{it.value.replace(",","").trimEnd('.')}.toSet()
- val clean=sentence.trim().replace(Regex("\\s+")," ").take(400);val known=all(digest)+all(question)
+ val clean=truePayments(sentence.trim().replace(Regex("\\s+")," ").take(400),digest);val known=all(digest)+all(question)
  return clean.takeIf{it.length>=8&&all(it).all{n->n in known}&&!Regex("(?i)\\b\\d[\\d.,]*\\s*(?:k|lakhs?|crores?)\\b").containsMatchIn(it)}
 }

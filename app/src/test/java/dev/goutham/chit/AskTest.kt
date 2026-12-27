@@ -88,6 +88,22 @@ class AskTest {
   val d=ledgerDigest("how am I doing?",rows,categories,3_000_000,today);assertTrue(d,"Rent ₹15,000 (1 payments, 94%)" in d);assertFalse(d,"400" in d)
   assertNotNull(groundedSentence("Rent took ₹15,000, which is 94% of this month.",d,""));assertNull(groundedSentence("You could save ₹2,345 a month.",d,""));assertNull(groundedSentence("About 15k went on rent.",d,""))
  }
+ @Test fun aCategoryTotalIsNeverCalledAPayment(){
+  val more=rows+e(9000,"2026-12-05","Shoes","shop")+e(8000,"2026-12-06","Jacket","shop");val d=ledgerDigest("",more,categories,3_000_000,today)
+  assertTrue(d,"Shopping ₹17,000" in d)
+  assertEquals("Shopping came to ₹17,000.",groundedSentence("Shopping came to ₹17,000. The largest single payment this month was ₹17,000 for Shopping.",d,""))
+  assertNull(groundedSentence("The biggest purchase was ₹17,000 for Shopping.",d,""))
+  assertNotNull(groundedSentence("The largest payment was ₹15,000 to Landlord.",d,""))
+  assertEquals("Shopping was the largest category at ₹17,000.",groundedSentence("Shopping was the largest category at ₹17,000.",d,""))
+  val mr=ledgerDigest("",listOf(e(700,"2026-12-05","Mr. Kumar")),categories,0,today);assertEquals("The largest payment was to Mr. Kumar for ₹700.",groundedSentence("The largest payment was to Mr. Kumar for ₹700.",mr,""))
+ }
+ @Test fun aPayeeStillInCheckIsNamed(){
+  val more=rows+e(480,"2026-12-26","KAVERI STORES",status="review")
+  val a=waitingAnswer("how much did I pay kaveri?",categories,more,today);assertNotNull(a);assertEquals("",a!!.value);assertEquals("₹480 to KAVERI STORES is waiting in Check, so it isn’t counted yet.",a.label);assertEquals(1,a.entries.size)
+  assertNotNull(waitingAnswer("how much to kavery?",categories,more,today))
+  for(q in listOf("how much on swiggy?","how much did I pay Landlord?","how much this month?"))assertNull(q,waitingAnswer(q,categories,more,today))
+  assertNull("already counted before",waitingAnswer("how much did I pay kaveri?",categories,more+e(90,"2026-12-01","KAVERI STORES"),today))
+ }
  @Test fun whatIsLeftUsesTheCategoryBudget(){
   fun left(q:String,limits:Map<String,Long>)=answerAsk(readAsk(q,categories,emptyList(),today)!!,rows,categories,3_000_000,today,limits)
   assertEquals("₹1,170",left("how much is left for food this month?",mapOf("eat" to 200_000L)).value);assertEquals("over on transport this month, ₹120 spent",left("how much is left for transport?",mapOf("ride" to 10_000L)).label)

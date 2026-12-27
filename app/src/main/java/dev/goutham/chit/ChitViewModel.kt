@@ -125,6 +125,7 @@ class ChitViewModel(app:Application,private val savedState:SavedStateHandle):And
   suspend fun words():LedgerAnswer?{val digest=ledgerDigest(text,state.entries,labels,state.budget,limits=state.categoryBudgets);return nano(25_000){engine.explain(text,digest)}?.let{groundedSentence(it,digest,text)}?.let{LedgerAnswer("",it,emptyList())}}
   if(isOpenQuestion(text))words()?.let{return it}
   readAsk(text,labels,payees,entries=state.entries.filter{it.status=="posted"})?.let{return answerAsk(it,state.entries,labels,state.budget,limits=state.categoryBudgets)}
+  waitingAnswer(text,labels,state.entries)?.let{return it}
   val q=nano(15_000){engine.ask(text,payees.take(80))}
   if(q!=null&&q.optString("kind")!="ask")words()?.let{return it}
   return modelAnswer(text,q)
