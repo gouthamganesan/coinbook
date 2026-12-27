@@ -128,7 +128,7 @@ internal fun unreadEntry(s:Sms)=Entry(id=s.id.hashCode()-(1L shl 33),amount=mone
 
 /** The reader keeps an unreadable message with a guessed direction, and says so in the note. */
 private fun directionUnclear(e:Entry)=e.note.contains("could not determine",true)
-private val placeholderTitles=setOf("","transaction","uncertain transaction","bank transaction")
+internal val placeholderTitles=setOf("","transaction","uncertain transaction","bank transaction")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun CheckSlip(entry:Entry,ui:UiState,vm:ChitViewModel,ready:()->Boolean,onSplit:(Entry,String)->Unit){
@@ -146,7 +146,7 @@ private val placeholderTitles=setOf("","transaction","uncertain transaction","ba
  val repeat=late?:found?.takeUnless{separate&&!it.blocking}
  // Blank paper for the instant before the choices are known, instead of words that change while being read.
  val shown=worked!=null;val ok={shown&&ready()}
- fun count(id:String,allowRepeat:Boolean){if(ok())vm.save(asked.copy(status="posted",category=id),"${inr(entry.amount)} counted as ${labels[id]?:"Other"}",allowRepeat,onRepeat={late=it.duplicate;separate=false})}
+ fun count(id:String,allowRepeat:Boolean){if(ok())vm.save(asked.counted(id),"${inr(entry.amount)} counted as ${labels[id]?:"Other"}",allowRepeat,onRepeat={late=it.duplicate;separate=false})}
 
  Column(Modifier.fillMaxWidth().alpha(if(shown)1f else 0f)){
  Question(when{

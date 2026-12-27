@@ -31,12 +31,24 @@ Examples: 'Amt Sent Rs275 From HDFC A/C *1234 To VPA shop@upi' = out 275, uncert
  /** Reads known bank wording without the model. Null when the wording is unknown, or only the category is missing. */
  private fun settled(s:Sms,facts:BankFacts?):Entry? {
   val e=facts?.entry(s)?:return null;val labels=store.categoryMap()
-  if(facts.hold||facts.dateUnclear(s.timestamp)||movesOwnMoney(s.body))return e
+  if(facts.needsOwner(s))return e
   rememberedCategory(e,store.entries(),labels)?.let{return e.copy(category=it,status="posted",note="${e.note} · Filed like last time")}
   return settledCategory(e,labels)?.let{e.copy(category=it,status="posted")}
  }
- /** Built-in wording first, then wording the owner has confirmed before. */
- private fun known(s:Sms)=readBankMessage(s.body,s.sender)?:readLearned(s.body,s.sender,Instant.ofEpochMilli(s.timestamp).atZone(ZoneId.systemDefault()).toLocalDate(),store.entries())
+ private fun known(s:Sms)=knownFacts(s,store.entries())
+ /**
+  * Records a message the rules can read, without the model; false when they can't. The background and the foreground both file through here.
+  * [leaveForModel] keeps a message queued when only its category is missing.
+  */
+ internal fun fileKnown(s:Sms,leaveForModel:Boolean=false):Boolean{
+  val facts=known(s)?:return false;val sure=settled(s,facts)
+  if(sure==null&&leaveForModel)return false
+  store.finish(s,sure?:facts.entry(s),"Analyzed");return true
+ }
+ /** A message that has just come in. Never touches the model, and leaves everything queued while reading is paused or not set up. */
+ internal fun readArrived(s:Sms,canAsk:Boolean){
+  if(store.readSetting("paused")!="yes"&&store.readSetting("migrated")=="yes")fileKnown(s,leaveForModel=!canAsk)
+ }
  suspend fun analyzeSms(s:Sms):Entry? {
   val facts=withContext(Dispatchers.IO){known(s)};withContext(Dispatchers.IO){settled(s,facts)}?.let{return it}
   if(facts!=null){
@@ -97,11 +109,11 @@ Quoted SMS: ${JSONObject.quote(s.body.take(5000))}""")
  /** Messages wait, untouched, while the model is missing or busy. Only a message it really tried counts as a failure. */
  suspend fun drain(){if(processing.value||store.readSetting("paused")=="yes"||android.os.SystemClock.elapsedRealtime()<restUntil)return
   // Wording learned since, by an update or from the owner, can settle what could not be read before.
-  withContext(Dispatchers.IO){store.rereadUncertain();for(s in store.unread()){val facts=known(s)?:continue;store.finish(s,settled(s,facts)?:facts.entry(s),"Analyzed")}}
+  withContext(Dispatchers.IO){store.rereadUncertain();store.unread().forEach{fileKnown(it)}}
   if(withContext(Dispatchers.IO){store.next()}==null)return
   if(!ready()){
    // Known bank wording needs no model. Without one, a missing category is the owner's to pick.
-   withContext(Dispatchers.IO){for(s in store.pending()){val facts=known(s)?:continue;store.finish(s,settled(s,facts)?:facts.entry(s),"Analyzed")}}
+   withContext(Dispatchers.IO){store.pending().forEach{fileKnown(it)}}
    check();rest();return
   }
   processing.value=true
@@ -135,6 +147,8 @@ Reference date (today): $referenceDate. Date evidence: ${dates.joinToString { "$
 Quoted input: ${JSONObject.quote(text.take(3000))}""")
  }
 }
+/** Built-in wording first, then wording the owner has confirmed before. */
+internal fun knownFacts(s:Sms,history:List<Entry>):BankFacts?=readBankMessage(s.body,s.sender)?:readLearned(s.body,s.sender,Instant.ofEpochMilli(s.timestamp).atZone(ZoneId.systemDefault()).toLocalDate(),history)
 suspend fun scanInbox(context:Context):Int=withContext(Dispatchers.IO){
  val store=(context.applicationContext as ChitApp).store;var scanned=0
  context.contentResolver.query(Telephony.Sms.Inbox.CONTENT_URI,arrayOf("body","address","date"),null,null,"date DESC")?.use{c->while(c.moveToNext()){
@@ -157,7 +171,9 @@ class BankSmsReceiver:BroadcastReceiver(){override fun onReceive(context:Context
    val sms=Sms(smsKey(body,stamp),body,parts.first().originatingAddress.orEmpty(),stamp)
    if(app.store.enqueue(sms)){
     app.store.changed()
-    SmsNotifications.show(context,sms.id)
+    // Whatever goes wrong while reading, the message is queued and still gets its plain alert.
+    try{app.engine.readArrived(sms,SmsNotifications.allowed(context))}catch(_:Exception){android.util.Log.w("ChitSms","Incoming message left for the app to read")}
+    SmsNotifications.arrived(context,app.store,sms.id)
    }
   }catch(_:Exception){android.util.Log.w("ChitSms","Incoming message could not be queued")}
   finally{pending.finish()}

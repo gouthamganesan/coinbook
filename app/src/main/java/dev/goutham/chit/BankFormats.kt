@@ -57,6 +57,8 @@ internal fun readBankMessage(body:String,sender:String):BankFacts?{
 private fun received(stamp:Long)=Instant.ofEpochMilli(stamp).atZone(ZoneId.systemDefault()).toLocalDate()
 /** A stated date must be close to when the message came, or a person confirms it. */
 internal fun BankFacts.dateUnclear(stamp:Long)=date!=null&&(date.isAfter(received(stamp).plusDays(1))||date.isBefore(received(stamp).minusDays(10)))
+/** Money moved, but a person has to say what it was or when, whatever the payee. */
+internal fun BankFacts.needsOwner(s:Sms)=hold||dateUnclear(s.timestamp)||movesOwnMoney(s.body)
 internal fun BankFacts.entry(s:Sms)=Entry(amount=amount,title=title,category=category,direction=direction,date=(date?.takeUnless{dateUnclear(s.timestamp)}?:received(s.timestamp)).toString(),status=if(leaveOut.isEmpty())"review" else "excluded",sourceId=s.id,source=s.body,sender=s.sender,note=(if(leaveOut.isEmpty())"" else "$leaveOut ")+"Read from the bank’s message"+if(dateUnclear(s.timestamp))"; confirm date." else "",occurredAt=s.timestamp,transactionTime=time,paymentMethod=method,transactionRef=ref)
 
 /** How the owner last filed this payee, or null when they never did, left it out, or split it. */

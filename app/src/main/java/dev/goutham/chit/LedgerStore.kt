@@ -158,6 +158,19 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,6) {
   val s=unread().firstOrNull{it.id==id}?:throw IllegalStateException("That message is no longer waiting")
   return write{db,_->settle(db,id,"ignored","Dismissed by you")}.also{it.message=s}
  }
+ /**
+  * Counts a payment that is still waiting in Check, from outside the app's screens. Null when it was settled first or the category is gone.
+  * Checked and saved in one transaction, so a second tap or the open app can never be overwritten.
+  */
+ internal fun countWaiting(sourceId:String,category:String):LedgerUndo?{
+  val db=writableDatabase;db.beginTransaction()
+  val undo=try{
+   val e=entries(db).firstOrNull{it.sourceId==sourceId&&it.status=="review"&&it.splitId==null}
+   if(e==null||category !in categoryMap())return null
+   save(e.withPayee().counted(category)).also{db.setTransactionSuccessful()}
+  }finally{db.endTransaction()}
+  changed();return undo
+ }
  fun saveAll(entries:List<Entry>,allowLikelyDuplicates:Boolean=false):LedgerUndo {
   val typedIn=entries.singleOrNull{it.id==0L&&it.sourceId?.startsWith("sms:")==true}?.let{e->unread().firstOrNull{it.id==e.sourceId}}
   // An entry made from an unread message settles it, and teaches its wording like any other confirmed one.
@@ -229,9 +242,13 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,6) {
   try{fixed.forEach{db.update("entries",values(it),"id=? AND status='review'",arrayOf(it.id.toString()))};db.setTransactionSuccessful()}finally{db.endTransaction()}
   changed();return fixed.size
  }
+ /** pending, error, done or ignored; null for a message never queued. */
+ fun messageState(id:String):String?=readableDatabase.rawQuery("SELECT state FROM messages WHERE id=?",arrayOf(id)).use{if(it.moveToFirst())it.getString(0) else null}
+ /** Records a message once. The background and the open app may both read it, and only the first to finish counts. */
  fun finish(s:Sms,e:Entry?,reason:String){
   val db=writableDatabase;db.beginTransaction()
   try{
+   if(messageState(s.id) in listOf("done","ignored"))return
    val duplicate=e?.let{findEntryDuplicate(it,entries(db))}
    if(e!=null&&duplicate?.blocking!=true){
     val twin=duplicate?.existing;val certain=twin!=null&&isCertainDuplicate(e,twin)
@@ -246,7 +263,7 @@ class LedgerStore(context:Context):SQLiteOpenHelper(context,"chit.db",null,6) {
   }finally{db.endTransaction()}
   changed()
  }
- fun fail(id:String,reason:String){writableDatabase.execSQL("UPDATE messages SET attempts=attempts+1,state=CASE WHEN attempts>=2 THEN 'error' ELSE 'pending' END,reason=? WHERE id=?",arrayOf(reason,id));changed()}
+ fun fail(id:String,reason:String){writableDatabase.execSQL("UPDATE messages SET attempts=attempts+1,state=CASE WHEN attempts>=2 THEN 'error' ELSE 'pending' END,reason=? WHERE id=? AND state='pending'",arrayOf(reason,id));changed()}
  fun errorSummary():String=readableDatabase.rawQuery("SELECT reason,COUNT(*) FROM messages WHERE state='error' GROUP BY reason",null).use{c->buildList{while(c.moveToNext())add("${c.getInt(1)} · ${c.getString(0)}")}.joinToString("\n")}
  fun retry(){writableDatabase.execSQL("UPDATE messages SET state='pending',attempts=0 WHERE state='error'");changed()}
  fun count(state:String):Int=readableDatabase.rawQuery("SELECT COUNT(*) FROM messages"+if(state=="all")"" else " WHERE state=?",if(state=="all")null else arrayOf(state)).use{it.moveToFirst();it.getInt(0)}

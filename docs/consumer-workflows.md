@@ -28,7 +28,18 @@ Review the selectable candidate batch, extracted evidence, OCR warnings and date
 
 ## Messages and privacy
 
-SMS access is optional. Incoming messages queue durably; optional notifications remind the user to open Chit. Full Nano interpretation runs only in the foreground. Closing the app cancels unfinished inference while preserving committed work. OTP bodies are discarded before persistence. Privacy/export and excluded entries remain in Settings.
+SMS access is optional. Incoming messages queue durably. Known bank wording is read as soon as it arrives, without Nano; anything else waits for the app, because Nano runs only in the foreground.
+
+What a new message does, when alerts are on:
+
+- **Known payee, card bill or certain repeat:** filed or left out by the same rules as in the app. No alert.
+- **New payee:** "₹480 to KAVERI STORES. What was this for?", with the two likeliest categories and More. More opens only the category sheet, over the app in front.
+- **Unclear date, own-money transfer or possible repeat:** shows the payment but offers no categories. Tap it to settle it in Check.
+- **Wording the rules can't read:** the plain "New payment" alert.
+
+Counting from a notification saves exactly as Check does. It then says "Counted as Groceries" with Undo for 30 seconds. Each waiting payment has its own notification, grouped, and it goes when that payment is settled. Opening one without settling it leaves it there. After a restart of the phone the notifications are gone, but the payments still wait in Check.
+
+Category and Undo buttons need the phone unlocked, and notifications are not copied to a watch. The lock screen shows generic words only if the phone is set to hide sensitive notification content; otherwise Android shows the amount and payee there too. With alerts off, new payees wait for Nano in the app as before. Closing the app cancels unfinished inference while preserving committed work. OTP bodies are discarded before persistence. Privacy/export and excluded entries remain in Settings.
 
 The app has no Internet permission or cloud inference. Android/AICore model download and availability are platform requirements. Gemini Nano generation requires supported hardware; an emulator cannot validate it.
 

@@ -62,7 +62,7 @@ class MainActivity:ComponentActivity(){
   }
  }
  override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);handleReviewIntent(intent)}
- override fun onResume(){super.onResume();SmsNotifications.clear(this);vm.setDraftActive(true)}
+ override fun onResume(){super.onResume();vm.setDraftActive(true)}
  override fun onPause(){vm.cancelInference();super.onPause()}
  override fun onDestroy(){migrationWeb?.destroy();migrationWeb=null;super.onDestroy()}
 }

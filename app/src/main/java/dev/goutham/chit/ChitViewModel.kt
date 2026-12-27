@@ -45,9 +45,10 @@ class ChitViewModel(app:Application,private val savedState:SavedStateHandle):And
  private suspend fun refresh(){
   val app=getApplication<Application>();fun granted(p:String)=app.checkSelfPermission(p)==android.content.pm.PackageManager.PERMISSION_GRANTED
   ui.value=withContext(Dispatchers.IO){UiState(store.entries().map(Entry::withPayee),store.readSetting("budget","3000000").toLongOrNull()?:3000000,store.readSetting("theme","system"),store.count("all"),store.count("pending"),store.count("ignored"),store.count("error"),store.count("done"),store.readSetting("paused")=="yes",store.readSetting("sms","yes")=="yes",store.errorSummary(),granted(android.Manifest.permission.READ_SMS)&&granted(android.Manifest.permission.RECEIVE_SMS),store.categoryMap(),true,store.unread(),store.readSetting("accent","black"),store.perCategory(CATEGORY_ICON),store.perCategory(CATEGORY_BUDGET).mapNotNull{(k,v)->v.toLongOrNull()?.takeIf{it>0}?.let{k to it}}.toMap())}
+  withContext(Dispatchers.IO){SmsNotifications.refresh(app,store)}
   val request=reviewRequest.value
   if(request!=null&&ui.value.entries.none{it.sourceId==request}){
-   val state=withContext(Dispatchers.IO){store.readableDatabase.rawQuery("SELECT state FROM messages WHERE id=?",arrayOf(request)).use{if(it.moveToFirst())it.getString(0)else null}}
+   val state=withContext(Dispatchers.IO){store.messageState(request)}
    if(reviewRequest.value==request&&state=="ignored"){
     reviewRequest.value=null;say("That message wasn’t a completed payment.")
    }

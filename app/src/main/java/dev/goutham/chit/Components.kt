@@ -163,10 +163,11 @@ internal fun entrySubtitle(e:Entry,labels:Map<String,String>,showDate:Boolean):S
 }
 
 /** The one category picker. Likely choices first, then everything, then "New category". */
-@Composable internal fun CategorySheet(selected:String?,suggested:List<String>,onDismiss:()->Unit,onNew:((String)->Unit)?=null,newError:String="",onPick:(String)->Unit){
+@Composable internal fun CategorySheet(selected:String?,suggested:List<String>,onDismiss:()->Unit,about:String="",onNew:((String)->Unit)?=null,newError:String="",onPick:(String)->Unit){
  val labels=LocalCategoryLabels.current;val p=LocalPaper.current;var naming by remember{mutableStateOf(false)};var name by remember{mutableStateOf("")}
  PaperSheet("Choose a category",onDismiss,scrolls=false){close->
   @Composable fun row(id:String)=PaperRow(labels[id]?:"Other",Modifier.semantics{this.selected=id==selected;role=Role.RadioButton},icon=categoryIcon(id),onClick={close{onPick(id)}}){if(id==selected)Symbol(R.drawable.ic_symbol_check,label="Selected",tint=p.accent)}
+  if(about.isNotEmpty())Text(about,Modifier.padding(bottom=16.dp),color=p.quiet,style=MaterialTheme.typography.bodyMedium)
   LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false)){
    val first=suggested.filter{it in labels}
    if(first.isNotEmpty()){item{Text("Most likely",color=p.quiet,style=MaterialTheme.typography.labelMedium)};items(first){row(it)};item{Text("All categories",Modifier.padding(top=20.dp),color=p.quiet,style=MaterialTheme.typography.labelMedium)}}
